@@ -1,142 +1,134 @@
 # KAAPU — Interactive Prototype User Manual
 ### How to Navigate & Test Your Application on `http://localhost:8000`
 
-Welcome to the **KAAPU** prototype test guide. This document walks you through every screen, interactive tool, and testing shortcut available in your local running application.
+Welcome to the **KAAPU** prototype test guide. This manual reflects the current code aligned with the **Kaapu Team Brief for UX and App Development** (Phase 1) and the zero-API-key **OpenStreetMap** engine.
 
 ---
 
-## 1. Getting Started
+## 1. Quick Access & Overview
 
 1. Open your browser and navigate to: **[http://localhost:8000](http://localhost:8000)**
-2. You will see an authentic **iPhone 16 mockup shell** centered on your screen, complete with a Dynamic Island, status bar, and bottom navigation bar.
+2. The app boots directly into the **fullscreen street map** inside an iPhone 16 mockup shell.
+3. **Core Philosophy:**
+   * **Map-First:** The map is the home screen.
+   * **Zero Accounts:** No login, no passwords, no profiles, and no personal tracking.
+   * **Zero Clutter:** Not a navigation app, not a social network, and not an SOS service.
 
 ---
 
 ## 2. Top Prototype Control Bar
 
-At the very top of the window, you have a prototype toolbar designed for fast testing:
+At the very top of the window, you have a prototype toolbar for fast testing:
 
 ```
-[🛡️ KAAPU] [● Live on localhost:8000] | Jump to Screen: [Splash] [Onboarding] [Sign In] [OTP] [Home] [Map & Routes] [Report] [Account] | [☀️/🌙 Theme] [📱 Expand View]
+[🔴 KAAPU] [IN (112) | UK (999)] [📍 Mark Now] [🌓 Theme] [📱 View]
 ```
 
-* **Jump to Screen (Pills):** Instantly switch to any screen from the Figma wireframe without having to manually click through previous screens.
-* **☀️/🌙 Theme Toggle:** Toggles the entire app between **Dark Mode** (Figma bottom row) and **Light Mode** (Figma top row).
-* **Expand View / Mobile View:** Toggles between the **iPhone 16 phone shell** and a responsive **Expanded Tablet/Desktop view**.
+* **Region Selector (`IN (112)` / `UK (999)`):** Toggles between India (Bangalore / Talbot Street, emergency number 112) and the United Kingdom (London Camden / Talbot Street, emergency number 999). Pan-centers the map and updates emergency phone links automatically.
+* **📍 Mark Now (Discreet Mark):** Simulates an iOS Action Button, Back Tap, or lock-screen widget. Records location/time discreetly without displaying anything on screen.
+* **🌓 Theme:** Toggles between Dark Mode and Light Mode with custom high-contrast street map tile filters.
+* **📱 View:** Toggles between the centered iPhone 16 shell and an expanded tablet/desktop view.
 
 ---
 
 ## 3. Step-by-Step Feature Walkthroughs
 
-### 🟢 Flow 1: Onboarding & Authentication
-1. Click the **Splash** or **Onboarding** pill in the top bar.
-2. Click **Next** on each onboarding card to preview the 3 key value propositions.
-3. On the final slide, click **Get Started** to enter the **Sign In** screen.
-4. **Testing Login:**
-   * Enter any name and phone number (or leave the pre-filled defaults).
-   * Click **Send Verification Code**, OR click the purple dashed button: **⚡ Quick Demo Mode** to bypass directly to Home.
-5. **Testing OTP Verification:**
-   * On the verification screen, type `4`, `3`, `2`, `1` across the four boxes (the cursor automatically advances).
-   * Or click **⚡ Auto-fill Demo Code (4321)**.
-   * Click **Verify & Proceed** to see the celebratory verified badge with confetti.
+### 🟢 Flow 1: The 2-Tap Reporting Flow (Core Feature)
+The reporting flow is designed for **speed under stress**:
+
+1. **Tap 1 (Open Picker):**
+   * Tap the floating purple **`+ Report`** button at the bottom-right corner of the map.
+   * A flat bottom sheet slides up showing:
+     * Street name: `Talbot Street — street level, never your exact spot`.
+     * Flat grid of **12 offence buttons** (no scrolling, no category headers).
+2. **Tap 2 (Send Report):**
+   * Tap any offence icon (e.g. **Catcall**, **Followed**, **No lights**, or **Groping**).
+3. **What Happens Instantly:**
+   * **Haptic Buzz:** The phone vibrates immediately within 1 second.
+   * **Copper Halo:** A soft, glowing copper ring closes around the tapped icon (the protective wristband / *kaappu* effect).
+   * **Immediate Closure:** The picker dismisses in under 0.5s.
+   * **Complete Discretion:** **NO confirmation dialog**, **NO "thank you" modal to dismiss**, and **NOTHING** remains on screen or in local storage. Even if someone takes the phone, there is zero history of what was reported.
 
 ---
 
-### 🔴 Flow 2: Emergency SOS System
-The red SOS button is the core safety feature of KAAPU.
-
-1. Navigate to the **Home** screen.
-2. **Activate SOS:**
-   * **Click and HOLD** the big red circular **SOS** button for **2 seconds**.
-   * Notice the circular red border smoothly filling up around the button.
-   * *Tip:* If you release before 2 seconds, the progress ring cancels safely.
-3. **During Active Emergency:**
-   * The screen turns into an urgent red flashing emergency state.
-   * An **audible emergency siren** begins playing directly from your browser speakers (using Web Audio API).
-   * The top Dynamic Island expands and pulses: `EMERGENCY SOS ACTIVE`.
-   * A simulated dispatch log displays confirmed coordinates sent to Police (112) and your emergency contacts.
-4. **Deactivating SOS:**
-   * Click the **Cancel Alert (I Am Safe)** button, or the top banner button **I'm Safe Now**.
-   * The siren stops immediately and logs an emergency cancellation.
-
----
-
-### 🛡️ Flow 3: Quick Safety Tools (Fake Call & Safe Walk)
-
-On the **Home** dashboard under the SOS button, you will find 4 quick action cards:
-
-#### 1. 📞 Fake Call Simulator
-* Click the **Fake Call** card.
-* An authentic incoming call screen will take over with caller name: `Dad (Emergency Backup)`.
-* Click the green **Accept Call (📞)** button.
-* **Listen to your speakers:** The app will use speech synthesis to speak:
-  > *"Hey Priya, where are you right now? I'm waiting in the car outside, hurry up and get in."*
-* Click the red **Decline (📵)** button at any time to end the call.
-
-#### 2. 🛡️ Safe Walk Timer
-* Click the **Safe Walk** card.
-* Enter your expected walking duration (default `15` minutes) and press OK.
-* A persistent purple monitoring banner appears at the top displaying the live countdown clock (`15:00`, `14:59`...).
-* If the timer hits zero, an automatic SOS alert is triggered.
-* When you reach your destination, click **Check In** on the banner to confirm you are safe.
+### 🗺️ Flow 2: Exploring the OpenStreetMap & Red Data Ramp
+* **Map Engine:** Powered by standard **OpenStreetMap** with zero API keys required.
+* **Street Pins (Corroborated Reports):**
+  * Red circular markers appear on streets where multiple distinct devices have corroborated an offence.
+  * **Single Red Ramp (5 Levels):**
+    * Level 1: Lightest soft red (`#FCA5A5`)
+    * Level 2: Soft crimson (`#F87171`)
+    * Level 3: Medium red (`#EF4444`)
+    * Level 4: Deep crimson (`#DC2626`)
+    * Level 5: Darkest red (`#991B1B`)
+  * **Non-Colour Cue:** Each marker features a small signal-bar badge (1 to 5 white bars) so that shade is never the only indicator (colour-blind accessible).
+* **Inspecting a Pin:**
+  * Click any red pin on the map.
+  * A discreet drawer slides up showing the **Offence Name**, **Street Name**, **Corroboration Level**, and **Coarse Time** (*"Recently corroborated"*).
+  * *Note:* Pins represent streets, never businesses, shops, or residential premises.
 
 ---
 
-### 🗺️ Flow 4: Interactive Map & Safe Navigation
-1. Click the **Map** tab in the bottom bar (or the top **Map & Routes** pill).
-2. **Exploring the Map:**
-   * Click and drag the map to pan around the city.
-   * Click on the **⚠️ yellow/red hazard pins** to read community incident reports (e.g., *Dark stretch near metro pillar*).
-   * Click the **📍 pulsing blue pin** to view your simulated live location.
-3. **Route Safety Comparison:**
-   * Click the blue **Route** button next to the search input.
-   * The recommended **Safe Route** (purple dashed polyline) is drawn on the map.
-   * A bottom card slides up showing:
-     * **Safety Score:** `96%`
-     * **Key Indicators:** Well-lit streets, CCTV cameras active, and nearby 24/7 Police Kiosk.
-4. **Live Navigation Simulation:**
-   * Click **Start Safe Walk Navigation**.
-   * Watch your location pin actively move along the safe path in real-time.
-   * Localized guidance notifications appear as you pass safety checkpoints (*"Approaching 24/7 Police Kiosk & CCTV Zone"*).
-   * Upon reaching the destination, a celebratory check-in alert triggers.
+### 🚨 Flow 3: Non-Blocking Emergency Strip
+* Located at the bottom of the map:
+  > *"Are you safe right now? If not, call for emergency help first."*
+* Includes a direct **Call 112** (India) or **Call 999** (UK) button.
+* Does not block or delay reporting in any way.
 
 ---
 
-### 🚨 Flow 5: Submitting a Community Incident Report
-1. Click the **Report** tab in the bottom bar.
-2. Select an **Incident Category** from the dropdown:
-   * *Broken Street Light*, *Harassment*, *Suspicious Activity*, *Road Hazard*, or *Verified Safe Haven*.
-3. Choose a **Severity Level** (`Low`, `Medium`, `High`).
-4. Enter a short title and description.
-5. Click the photo attachment box to simulate taking/uploading a picture.
-6. Leave **Post Anonymously** checked to protect your privacy.
-7. Click **Submit Community Report**.
-8. Confetti fires, a confirmation banner appears, and the report is **instantly saved into the SQLite database** and pinned to both the Home feed and the Map.
+### 📍 Flow 4: Discreet "Mark Now, Report Later"
+1. In the top bar or side menu, click **📍 Mark Now**.
+2. A haptic vibration fires and saves an encrypted pending marker (current street and GPS timestamp) in local memory.
+3. Nothing changes on screen to protect the user's discretion.
+4. On the next app launch, the offence picker automatically pops open for that mark so the user can classify the incident when in a safe environment.
 
 ---
 
-### 👤 Flow 6: Account & Emergency Contacts Management
-1. Click the **Account** tab in the bottom bar.
-2. **Review Profile:** Displays your name, phone number, Emergency Blood Group (`O+`), and medical notes.
-3. **Adding a Contact:**
-   * Click the purple **+ Add** button.
-   * Enter a Name (e.g. `Ankit (Brother)`), Phone Number, and Relationship.
-   * Click **Save Contact**. It will immediately appear in your trusted list and the Home screen shortcut bar.
-4. **Testing an Alert:**
-   * Click the **🔔 bell icon** next to any contact.
-   * A popup simulates the exact SMS message dispatched to that contact.
-5. **Deleting a Contact:**
-   * Click the **🗑️ trash icon** next to any contact to remove them.
+### 🚪 Flow 5: Discreet Quick Exit Button
+1. In the top-right corner of the mobile screen, tap the **Exit** button.
+2. The entire application instantly blanks out and switches to a harmless, neutral **Weather widget** screen (`26°C • Partly Cloudy`).
+3. Tap **Re-open** to return to Kaapu.
 
 ---
 
-## 4. Testing Tips & Shortcuts
+### 📖 Flow 6: Side Menu & Learn Section
+1. Tap the menu hamburger icon (**☰**) in the top-left of the phone screen.
+2. Click **📖 Learn: How Kaapu Works**.
+3. A calm modal presents the 4 core community guardrails:
+   * **1. Speed under stress:** 2 taps, no forms, no typing.
+   * **2. Anonymity by design:** No local records kept.
+   * **3. Corroborated reports only:** Lone unverified reports never trigger panic.
+   * **4. Streets, not premises:** Focuses on public thoroughfares, never private addresses.
 
-| Action | How to Trigger |
-| :--- | :--- |
-| **Instant Dark / Light Mode** | Click the **☀️/🌙 Theme** button in the top bar. |
-| **Bypass Login in 1 Click** | Click **⚡ Quick Demo Mode** on the Sign In screen. |
-| **Auto-Fill OTP** | Click **⚡ Auto-fill Demo Code (4321)** on the verification screen. |
-| **Switch to Fullscreen** | Click **Expand View** in the top-right corner. |
-| **Reset Database** | Delete `kaapu.db` in your project folder and restart `server.py`. |
+---
 
+## 4. Offence Grid Reference (12 Fixed Icons)
+
+| Icon | Offence | Type | Corroboration Threshold |
+| :--- | :--- | :--- | :--- |
+| 🗣️ | **Catcall** | Direct | Min 3 distinct devices |
+| 👁️ | **Followed** | Direct | Min 2 distinct devices |
+| ✋ | **Groping** | Direct | Min 2 distinct devices |
+| ⚠️ | **Exposure** | Direct | Min 2 distinct devices |
+| 🛑 | **Assault** | Direct | 1 (high confidence) or 2 |
+| 💡 | **No lights** | Environmental | Min 2 distinct devices (7-day window) |
+| 🏚️ | **Isolated** | Environmental | Min 2 distinct devices (7-day window) |
+| 📹 | **No CCTV** | Environmental | Min 2 distinct devices (7-day window) |
+| 🛣️ | **Empty roads** | Environmental | Min 2 distinct devices |
+| ⛩️ | **Narrow road** | Environmental | Min 2 distinct devices |
+| 👜 | **Snatching** | Direct | Min 2 distinct devices |
+| ❓ | **Other** | Direct | Min 3 distinct devices |
+
+---
+
+## 5. Troubleshooting & FAQ
+
+* **Why is there no login or signup?**  
+  Kaapu collect zero personal data by design. There are no user accounts, passwords, or phone number databases.
+* **Why did the picker close immediately after I tapped an icon?**  
+  This is the intended 2-tap flow. The report is submitted with one tap, confirmed with a haptic buzz and copper halo, and dismissed to prevent lingering under stress.
+* **Why doesn't my newly submitted report show up on the map immediately?**  
+  Kaapu only displays corroborated reports (requiring reports from 2 or 3 distinct devices) to prevent false alarms and unverified panic.
+* **How do I reset test data?**  
+  Delete `kaapu.db` in your project folder and run `python3 server.py`. Clean default seed clusters will automatically regenerate.
