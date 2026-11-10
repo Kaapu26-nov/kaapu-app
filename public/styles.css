@@ -146,10 +146,30 @@
 }
 
 /* Leaflet Map overrides for street focus */
-#map {
+.map-container-wrapper {
+  position: relative;
+  flex: 1 1 0%;
   width: 100%;
   height: 100%;
+  min-height: 400px;
+  overflow: hidden;
+}
+
+#map {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100% !important;
+  height: 100% !important;
   z-index: 10;
+  background-color: #0f172a;
+}
+
+/* OpenStreetMap Dark Mode Tile Filter (Zero API keys needed) */
+.dark .osm-tiles {
+  filter: brightness(0.7) invert(1) contrast(2.6) hue-rotate(200deg) saturate(0.4);
 }
 
 .leaflet-control-zoom {
@@ -158,5 +178,10 @@
 
 .leaflet-control-attribution {
   font-size: 8px !important;
-  opacity: 0.4 !important;
+  opacity: 0.5 !important;
+  background: rgba(15, 23, 42, 0.7) !important;
+  color: #94a3b8 !important;
+}
+.leaflet-control-attribution a {
+  color: #a78bfa !important;
 }

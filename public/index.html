@@ -28,9 +28,9 @@
     }
   </script>
 
-  <!-- Leaflet Map CSS & JS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet Map CSS & JS (Local zero-delay bundle with CDN fallback) -->
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';" />
+  <script src="/vendor/leaflet/leaflet.js" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';"></script>
 
   <!-- Custom Styles Aligned with Team Brief -->
   <link rel="stylesheet" href="styles.css">
@@ -93,7 +93,7 @@
       </div>
 
       <!-- Map-First Home UI (Section 1: Map IS the home screen) -->
-      <div class="relative flex-1 flex flex-col overflow-hidden">
+      <div class="map-container-wrapper relative flex-1 w-full h-full flex flex-col overflow-hidden">
         
         <!-- Top App Bar with Search, Street Indicator & Discreet Exit Button -->
         <div class="absolute top-2 left-3 right-3 z-30 flex items-center space-x-2">
@@ -119,7 +119,7 @@
         </div>
 
         <!-- Fullscreen OpenStreetMap Container -->
-        <div id="map" class="w-full h-full"></div>
+        <div id="map"></div>
 
         <!-- Corroboration Legend (Section 4: Single red ramp 5 levels, no yellow, no orange, no green) -->
         <div class="absolute bottom-20 left-3 z-20 bg-slate-950/85 backdrop-blur-md border border-slate-800/80 rounded-2xl px-3 py-2 shadow-lg text-[10px]">

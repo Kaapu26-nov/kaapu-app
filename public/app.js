@@ -74,16 +74,22 @@ function setRegion(newRegion) {
   }
 }
 
-// --- Map Initialization (Section 4: Base map OpenStreetMap / Carto streets) ---
+// --- Map Initialization (Using Standard OpenStreetMap with ZERO API Keys) ---
 function initMap() {
   const mapContainer = document.getElementById('map');
-  if (!mapContainer || state.map) return;
+  if (!mapContainer) return;
+
+  if (state.map) {
+    state.map.invalidateSize();
+    return;
+  }
 
   const cfg = REGION_PRESETS[state.region];
 
+  // Initialize Leaflet Map
   state.map = L.map('map', {
     zoomControl: false,
-    attributionControl: false
+    attributionControl: true
   }).setView(cfg.center, 15);
 
   updateMapStyle();
@@ -93,8 +99,8 @@ function initMap() {
     className: 'street-user-pin',
     html: `
       <div class="relative flex items-center justify-center">
-        <span class="absolute w-7 h-7 rounded-full bg-purple-500 opacity-30 animate-ping"></span>
-        <span class="w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-white shadow-md"></span>
+        <span class="absolute w-7 h-7 rounded-full bg-purple-500 opacity-40 animate-ping"></span>
+        <span class="w-4 h-4 rounded-full bg-purple-600 border-2 border-white shadow-md flex items-center justify-center text-[8px] text-white">📍</span>
       </div>
     `,
     iconSize: [28, 28],
@@ -104,29 +110,32 @@ function initMap() {
   L.marker(cfg.center, { icon: userPin }).addTo(state.map);
 
   loadCorroboratedLayer();
+
+  // Force Leaflet recalculation to prevent gray / blank map bug
+  setTimeout(() => {
+    if (state.map) state.map.invalidateSize();
+  }, 100);
+  setTimeout(() => {
+    if (state.map) state.map.invalidateSize();
+  }, 350);
 }
 
 function updateMapStyle() {
   if (!state.map) return;
-  if (state.tileLayer) state.map.removeLayer(state.tileLayer);
+  if (state.tileLayer) {
+    state.map.removeLayer(state.tileLayer);
+  }
 
-  // Section 3: "Use a map style with few or no business labels so a pin is never read as pointing at a shop."
-  const isDark = state.theme === 'dark';
-  const tileUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
+  // 100% Free, Official OpenStreetMap Tile Server (Requires NO API Key)
+  const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   state.tileLayer = L.tileLayer(tileUrl, {
     maxZoom: 19,
-    subdomains: 'abcd'
+    className: 'osm-tiles',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(state.map);
 
-  // Add clean street labels layer only
-  const labelUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png';
-
-  L.tileLayer(labelUrl, { maxZoom: 19, subdomains: 'abcd' }).addTo(state.map);
+  state.map.invalidateSize();
 }
 
 // --- Load Pre-built Corroborated GeoJSON (Section 4 & 7) ---
