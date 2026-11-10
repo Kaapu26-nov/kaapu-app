@@ -139,3 +139,4 @@ On the **Home** dashboard under the SOS button, you will find 4 quick action car
 | **Auto-Fill OTP** | Click **⚡ Auto-fill Demo Code (4321)** on the verification screen. |
 | **Switch to Fullscreen** | Click **Expand View** in the top-right corner. |
 | **Reset Database** | Delete `kaapu.db` in your project folder and restart `server.py`. |
+

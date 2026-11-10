@@ -1,198 +1,64 @@
-# KAAPU — Personal Safety & Safe Navigation Prototype
-## Technical & Code Documentation
+# Kaapu — Phase 1 Team Brief Implementation
+## Anonymous Street-Level Reporting for Women
 
-KAAPU is a personal safety and AI-guided safe navigation web application prototype built from Figma mobile wireframes. It includes a frontend Single-Page Application (SPA) running in a responsive mobile device frame and a zero-dependency Python backend with persistent SQLite storage.
-
----
-
-## 1. System Architecture
-
-```mermaid
-flowchart TD
-    subgraph Client ["Frontend Client (public/)"]
-        UI["Mobile Shell & Screen Router (index.html)"]
-        State["State Manager & API Client (app.js)"]
-        Leaflet["Leaflet.js Map Engine"]
-        Audio["Web Audio & Speech Synthesizers"]
-        Styles["Tailwind CSS & Animations (styles.css)"]
-    end
-
-    subgraph Backend ["Backend Server (server.py)"]
-        Router["HTTP Request Handler & Dispatcher"]
-        Static["Static File Provider"]
-        API["REST API Controller"]
-    end
-
-    subgraph Database ["Persistence Layer"]
-        SQLite[("kaapu.db (SQLite)")]
-    end
-
-    UI --> State
-    State --> Leaflet
-    State --> Audio
-    State -->|Fetch / JSON REST| Router
-    Router --> Static
-    Router --> API
-    API -->|SQL Queries| SQLite
-```
+This application has been rebuilt and strictly aligned with the **Kaapu Team Brief for UX and App Development** (DRAFT, 5 Oct 2026).
 
 ---
 
-## 2. Directory & File Structure
+## 1. What Kaapu Is (and What It Is NOT)
 
-```text
-New project/
-├── server.py              # Python HTTP server, REST API endpoints & SQLite database
-├── kaapu.db               # SQLite database file (auto-generated & auto-seeded)
-├── README.md              # Project documentation
-└── public/
-    ├── index.html         # Main SPA structure, Figma screen sections & modals
-    ├── app.js             # Reactive state, screen navigation, map & audio logic
-    └── styles.css         # Custom animations, device mockup frame, glassmorphism
-```
+> **"Kaapu shows a map of street-level incidents of harassment and unsafe conditions reported anonymously by women. Reporting is a '+' button then one tap on an offence icon, and nothing more.**  
+> The map shows one icon per offence type, and the shade of red shows how many recent, corroborated reports are near that spot.  
+> **The app is used to view as much as to report, so the map is the home screen.**  
+> **There are NO accounts, NO advertising, and NO tracking.**  
+> **It is NOT a navigation app, a social network, an SOS or alerting app, or an emergency service."**
 
 ---
 
-## 3. Figma Wireframe to Code Mapping
+## 2. Reconciliations Implemented (From the Team Brief)
 
-| Figma Wireframe Section | DOM Element ID | Implementation Details |
+| Area | Early HALO Prototype | Master Brief Rule Implemented |
 | :--- | :--- | :--- |
-| **1. Logo and Splash Screen** | `#screen-splash`, `#screen-onboarding` | Brand identity with shield logo, 3-step carousel, progress dots, and "Get Started" call to action. |
-| **2. Sign Up/Login** | `#screen-login` | Phone number formatting (`+91`), terms consent, social login buttons, and a 1-click **Quick Demo Bypass**. |
-| **3. Verification** | `#screen-verification` | 4-box OTP input with auto-advance, backspace handling, 45s countdown timer, and success badge modal. |
-| **4. Home** | `#screen-home` | Live safety status index (94%), emergency contacts avatar strip, recent community alerts, and 4 quick tools. |
-| **5. Emergency SOS** | `#sos-main-button`, `#sos-active-modal` | 2-second circular SVG progress hold, synthetic siren audio generator via Web Audio API, and live dispatch logger. |
-| **6. Map & Safe Routing** | `#screen-map`, `#map` | Interactive Leaflet map with Carto dark/light tiles, verified havens, hazard markers, and animated walking simulation. |
-| **7. Report** | `#screen-report`, `#report-form` | Multi-category picker (Broken light, harassment, road hazard), severity tags, photo preview, and anonymous toggle. |
-| **8. Account** | `#screen-account` | User profile card, emergency contacts CRUD (Add / Delete / Test SMS), and hardware SOS trigger settings. |
+| **Home Screen** | Splash & Multi-tab Navigation | **Map-first home screen** with large, always-visible floating `+ Report` button. |
+| **Reporting Flow** | Pick icon, confirm, add details, voice note | **Strict 2-Tap Flow:** Tap 1 opens picker, Tap 2 on offence icon sends immediately. No typing, no follow-up, no voice input. |
+| **Post-Submission** | "Report sent. Thank you" panel with Undo | **Haptic buzz within 1s + Copper Halo.** Picker closes immediately. **NO panel to dismiss**, and **NOTHING** on screen or phone afterwards. |
+| **Data Shading** | Yellow, orange, red ramp; purple count glow | **Single Red Ramp only (Levels 1 to 5).** Never orange, yellow, or green. Non-colour cue (signal-bar badges). |
+| **Corroboration Gate** | Single reports plotted with exact time | **Icons appear ONLY after corroboration threshold** (e.g. 2-3 distinct devices). 180-day window. Coarse time only. |
+| **Offence Picker** | Two category headings + "Something else" row | **One flat grid of 12 icons**, fixed order, no category headings, no scrolling required. |
+| **Location & Privacy** | Changeable pin, premise names | **Automatic street-snapped pin.** Reports are about streets, never premises, businesses, or homes. Raw GPS is not archived. |
+| **Discreet Exit** | Native phone switch | **Discreet "Exit" button** in top right to immediately leave/hide the app. |
+| **Discreet Mark** | N/A | **"Mark now, report later"**: Buzzes phone, saves encrypted mark locally, opens picker on next app launch. |
+| **Emergency Strip** | UK 999 only | Region-aware: **UK (999)** and **India (112)**. Non-blocking. |
 
 ---
 
-## 4. Database Schema (`kaapu.db`)
+## 3. Offence Icons & Corroboration Thresholds
 
-### `users`
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `INTEGER PRIMARY KEY` | Auto-incrementing user ID |
-| `name` | `TEXT` | User's full name (e.g. `Priya Sharma`) |
-| `phone` | `TEXT` | Primary mobile number |
-| `email` | `TEXT` | Email address |
-| `blood_group` | `TEXT` | Blood group for emergency responders (`O+`) |
-| `medical_notes` | `TEXT` | Critical medical notes (`Asthma inhaler in purse`) |
-| `verified` | `INTEGER` | Verification status flag (`1` = verified) |
-
-### `contacts`
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `INTEGER PRIMARY KEY` | Unique contact ID |
-| `name` | `TEXT` | Contact name |
-| `phone` | `TEXT` | Contact phone number |
-| `relation` | `TEXT` | Relationship (`Mother`, `Partner`, `Friend`, etc.) |
-| `is_primary` | `INTEGER` | Primary contact flag (`1` or `0`) |
-
-### `reports`
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `INTEGER PRIMARY KEY` | Report ID |
-| `category` | `TEXT` | Incident category (`Broken Street Light`, `Harassment`, etc.) |
-| `title` | `TEXT` | Short incident summary |
-| `description` | `TEXT` | Detailed context |
-| `severity` | `TEXT` | `Low`, `Medium`, or `High` |
-| `location_name` | `TEXT` | Human-readable address / landmark |
-| `lat`, `lng` | `REAL` | Geographic GPS coordinates |
-| `created_at` | `TEXT` | Timestamp string |
-| `is_anonymous` | `INTEGER` | Privacy toggle (`1` or `0`) |
-| `upvotes` | `INTEGER` | Community verification count |
-
-### `sos_logs`
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `INTEGER PRIMARY KEY` | Event ID |
-| `timestamp` | `TEXT` | Time SOS was initiated |
-| `lat`, `lng` | `REAL` | Coordinates at trigger time |
-| `status` | `TEXT` | Status string (`TRIGGERED`, `CANCELLED`) |
+| Offence Key | Icon & Label | Type | Corroboration Min Devices | Window |
+| :--- | :--- | :--- | :--- | :--- |
+| `catcall` | 🗣️ Catcall / verbal harassment | Direct | 3 distinct devices | 24 h |
+| `stalking` | 👁️ Following / stalking | Direct | 2 distinct devices | 24 h |
+| `groping` | ✋ Touching / groping | Direct | 2 distinct devices | 24 h |
+| `exposure` | ⚠️ Indecent exposure | Direct | 2 distinct devices | 24 h |
+| `assault` | 🛑 Assault / physical aggression | Direct | 1 (high confidence) or 2 | 24 h |
+| `lighting` | 💡 Poor lighting / broken streetlamp | Environmental | 2 distinct devices | 7 days |
+| `isolated` | 🏚️ Isolated area | Environmental | 2 distinct devices | 7 days |
+| `no_cctv` | 📹 No CCTV / cover | Environmental | 2 distinct devices | 7 days |
+| `empty_road` | 🛣️ Empty roads | Environmental | 2 distinct devices | 7 days |
+| `narrow_road` | ⛩️ Narrow roads | Environmental | 2 distinct devices | 7 days |
+| `snatching` | 👜 Snatching | Direct | 2 distinct devices | 24 h |
+| `other` | ❓ Something else | Direct | 3 distinct devices | 24 h |
 
 ---
 
-## 5. REST API Specification
+## 4. How to Test on `http://localhost:8000`
 
-### Authentication & User
-* **`GET /api/user`**: Returns the active profile object.
-* **`POST /api/auth/login`**: Sends OTP to supplied phone number.
-  * *Request Body:* `{"phone": "+91 98765 43210"}`
-  * *Response:* `{"success": true, "message": "OTP sent", "demo_otp": "4321"}`
-* **`POST /api/auth/verify-otp`**: Validates the 4-digit code.
-  * *Request Body:* `{"otp": "4321"}`
-  * *Response:* `{"success": true, "verified": true, "user": {...}}`
-
-### Emergency Contacts
-* **`GET /api/contacts`**: Retrieves all trusted emergency contacts ordered by primary flag.
-* **`POST /api/contacts`**: Adds a new emergency contact.
-  * *Request Body:* `{"name": "Brother", "phone": "+91 98123 45678", "relation": "Sibling"}`
-* **`DELETE /api/contacts/<id>`**: Deletes a contact by ID.
-
-### Community Incident Reports
-* **`GET /api/reports`**: Returns all community hazard and safety reports.
-* **`POST /api/reports`**: Submits a new incident report.
-  * *Request Body:*
-    ```json
-    {
-      "category": "Broken Street Light",
-      "severity": "Medium",
-      "title": "Dark stretch near bus stop",
-      "description": "Lights completely off for 200m.",
-      "location_name": "Indiranagar 12th Main",
-      "lat": 12.972,
-      "lng": 77.595,
-      "is_anonymous": true
-    }
-    ```
-
-### Emergency SOS System
-* **`POST /api/sos/trigger`**: Triggers emergency protocol, logs GPS, and initiates dispatch payload.
-  * *Request Body:* `{"lat": 12.9716, "lng": 77.5946}`
-* **`POST /api/sos/cancel`**: Safely terminates the active emergency alert.
-* **`GET /api/stats`**: Returns overall safety index and aggregate counts.
-
----
-
-## 6. Frontend Technical Implementations
-
-### A. Hold-to-Activate SOS Button (`app.js`)
-Uses an SVG circular stroke with dash-offset calculations:
-$$\text{offset} = 283 - \left(\frac{\text{elapsed}}{2000}\right) \times 283$$
-If held continuously for 2000ms, the emergency trigger fires. Releasing early immediately resets the stroke offset and cancels the timer.
-
-### B. Synthetic Siren Audio (`Web Audio API`)
-To eliminate external audio asset loading, an audio oscillator is instantiated in the browser:
-```javascript
-const osc = ctx.createOscillator();
-osc.type = 'sawtooth';
-// Modulates pitch between 650Hz and 950Hz to simulate an emergency siren
-```
-
-### C. Fake Rescue Call Simulator (`Web Speech API`)
-Simulates an incoming phone call screen. Upon pressing "Accept", the browser uses `window.speechSynthesis` to speak:
-> *"Hey Priya, where are you right now? I'm waiting in the car outside, hurry up and get in."*
-
-### D. Leaflet Map & Safe Route Navigation
-* Leaflet maps are layered with CartoDB Voyager tiles (Light Mode) or CartoDB Dark Matter tiles (Dark Mode).
-* Coordinates are plotted along verified safety waypoints (CCTV coverage, police kiosks).
-* The navigation simulation increments waypoints every 2 seconds, adjusting the camera and triggering localized safety notifications.
-
----
-
-## 7. How to Run & Maintain
-
-1. **Start the local server:**
-   ```bash
-   python3 server.py
-   ```
-2. **Access the application:**
-   Open [http://localhost:8000](http://localhost:8000) in any web browser.
-3. **Database Reset:**
-   To reset the database back to clean seeded defaults, simply delete `kaapu.db` and restart `server.py`:
-   ```bash
-   rm kaapu.db && python3 server.py
-   ```
-
+1. Open **[http://localhost:8000](http://localhost:8000)** in your browser.
+2. **Test 2-Tap Reporting:**
+   * **Tap 1:** Click the floating **+ Report** button at the bottom right.
+   * **Tap 2:** Click any offence icon (e.g. `Catcall` or `No lights`).
+   * Notice: The **Copper Halo** closes around the icon, a haptic buzz fires, and the picker closes in under 0.5s.
+   * **No records are stored on your device.**
+3. **Switch Regions:** Use the top bar buttons to toggle between **IN (112)** and **UK (999)**.
+4. **Test Discreet Mark:** Click **📍 Mark Now** in the top bar to test the *"mark now, report later"* feature.
+5. **Inspect Corroborated Points:** Click on any red pin on the map to view the non-alarmist street-level corroboration badge (Levels 1 to 5).

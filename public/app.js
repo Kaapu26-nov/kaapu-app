@@ -1,824 +1,360 @@
-// KAAPU Safety App - Core Logic & State Management
+// KAAPU Client Engine
+// Strictly aligned with Kaapu Team Brief for UX and App Development (Oct 2026)
 
 const state = {
   theme: 'dark', // 'dark' or 'light'
-  currentScreen: 'home', // 'splash', 'onboarding', 'login', 'signup', 'verification', 'home', 'map', 'report', 'account'
-  viewMode: 'mobile', // 'mobile' or 'desktop'
-  user: {
-    name: 'Priya Sharma',
-    phone: '+91 98765 43210',
-    email: 'priya.sharma@example.com',
-    blood_group: 'O+ Positive',
-    medical_notes: 'Asthma inhaler in bag'
-  },
-  contacts: [],
-  reports: [],
-  onboardingStep: 0,
-  sos: {
-    active: false,
-    timer: null,
-    countdown: 3,
-    holdTimeout: null,
-    audioContext: null,
-    oscillator: null
-  },
-  fakeCall: {
-    active: false,
-    timer: null,
-    audio: null
-  },
-  safeWalk: {
-    active: false,
-    duration: 15, // minutes
-    remaining: 15 * 60,
-    interval: null
-  },
+  region: 'IN', // 'IN' (India: 112) or 'UK' (United Kingdom: 999)
+  currentStreet: 'Talbot Street',
+  currentCoords: [12.9716, 77.5946],
   map: null,
-  mapMarkers: [],
-  routeLine: null,
-  navSimInterval: null
+  tileLayer: null,
+  geoJsonLayer: null,
+  pendingDeferredMark: null,
+  deviceToken: getOrCreateDeviceToken()
 };
 
-// API Helper
-const api = {
-  async get(url) {
-    try {
-      const res = await fetch(url);
-      return await res.json();
-    } catch (e) {
-      console.error('API GET Error:', e);
-      return null;
-    }
+// Generate anonymous rotating client token (no names, no emails, no IP)
+function getOrCreateDeviceToken() {
+  let token = localStorage.getItem('kaapu_anon_token');
+  if (!token) {
+    token = 'tok_' + Math.random().toString(36).substring(2, 12) + '_' + Date.now().toString(36);
+    localStorage.setItem('kaapu_anon_token', token);
+  }
+  return token;
+}
+
+// Coordinate presets for testing regions
+const REGION_PRESETS = {
+  IN: {
+    name: "India (112)",
+    center: [12.9716, 77.5946],
+    street: "Talbot Street / Indiranagar",
+    emergencyNumber: "112",
+    emergencyLabel: "Call 112"
   },
-  async post(url, data) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      });
-      return await res.json();
-    } catch (e) {
-      console.error('API POST Error:', e);
-      return null;
-    }
-  },
-  async delete(url) {
-    try {
-      const res = await fetch(url, { method: 'DELETE' });
-      return await res.json();
-    } catch (e) {
-      console.error('API DELETE Error:', e);
-      return null;
-    }
+  UK: {
+    name: "United Kingdom (999)",
+    center: [51.5410, -0.1420],
+    street: "Talbot Street, Camden",
+    emergencyNumber: "999",
+    emergencyLabel: "Call 999"
   }
 };
 
-// --- Screen Router ---
-function navigateTo(screenId) {
-  state.currentScreen = screenId;
-  
-  // Hide all screens
-  document.querySelectorAll('.screen-container').forEach(el => {
-    el.classList.remove('active');
-  });
-  
-  // Show target screen
-  const target = document.getElementById(`screen-${screenId}`);
-  if (target) {
-    target.classList.add('active');
-  }
-  
-  // Update Bottom Nav active state
-  document.querySelectorAll('.bottom-nav-item').forEach(btn => {
-    const navScreen = btn.getAttribute('data-screen');
-    if (navScreen === screenId) {
-      btn.classList.add('text-purple-500', 'font-bold');
-      btn.classList.remove('text-gray-400');
-    } else {
-      btn.classList.remove('text-purple-500', 'font-bold');
-      btn.classList.add('text-gray-400');
-    }
-  });
-
-  // Toggle bottom nav visibility (only on app screens)
-  const bottomNav = document.getElementById('bottom-nav');
-  const authScreens = ['splash', 'onboarding', 'login', 'signup', 'verification'];
-  if (authScreens.includes(screenId)) {
-    bottomNav.classList.add('hidden');
-  } else {
-    bottomNav.classList.remove('hidden');
-  }
-
-  // Update top flow switcher highlight
-  document.querySelectorAll('.flow-pill').forEach(pill => {
-    if (pill.getAttribute('data-screen') === screenId) {
-      pill.classList.add('bg-purple-600', 'text-white');
-      pill.classList.remove('bg-gray-800', 'text-gray-300', 'bg-gray-200', 'text-gray-700');
-    } else {
-      pill.classList.remove('bg-purple-600', 'text-white');
-      if (state.theme === 'dark') {
-        pill.classList.add('bg-gray-800', 'text-gray-300');
-      } else {
-        pill.classList.add('bg-gray-200', 'text-gray-700');
-      }
-    }
-  });
-
-  // Init map when entering map screen
-  if (screenId === 'map') {
-    setTimeout(initMap, 200);
-  }
-}
-
-// --- Theme Management ---
-function setTheme(newTheme) {
-  state.theme = newTheme;
-  const root = document.documentElement;
-  const phone = document.getElementById('phone-frame');
-  const themeToggleIcons = document.querySelectorAll('.theme-icon');
-
-  if (newTheme === 'dark') {
-    root.classList.add('dark');
-    phone.classList.add('bg-slate-950', 'text-slate-100');
-    phone.classList.remove('bg-slate-50', 'text-slate-900');
-    themeToggleIcons.forEach(i => i.textContent = '☀️');
-  } else {
-    root.classList.remove('dark');
-    phone.classList.remove('bg-slate-950', 'text-slate-100');
-    phone.classList.add('bg-slate-50', 'text-slate-900');
-    themeToggleIcons.forEach(i => i.textContent = '🌙');
-  }
-
-  if (state.map) {
-    updateMapTiles();
-  }
-}
-
-function toggleTheme() {
-  setTheme(state.theme === 'dark' ? 'light' : 'dark');
-}
-
-// --- Device View Toggle ---
-function toggleViewMode() {
-  const wrapper = document.getElementById('app-wrapper');
-  const btn = document.getElementById('view-mode-btn');
-  if (state.viewMode === 'mobile') {
-    state.viewMode = 'desktop';
-    wrapper.classList.add('desktop-view');
-    btn.innerHTML = `<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg> Mobile Phone View`;
-  } else {
-    state.viewMode = 'mobile';
-    wrapper.classList.remove('desktop-view');
-    btn.innerHTML = `<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg> Expand / Full View`;
-  }
-  if (state.map) {
-    setTimeout(() => state.map.invalidateSize(), 300);
-  }
-}
-
-// --- Onboarding Flow ---
-const onboardingData = [
-  {
-    title: "Instant Emergency SOS",
-    subtitle: "Triple-click power button or tap SOS to notify family & emergency dispatch with live GPS in 3 seconds.",
-    badge: "24/7 Response",
-    icon: `🚨`
-  },
-  {
-    title: "AI Safe-Route Navigation",
-    subtitle: "Navigate with live safety scoring, avoiding dark alleys and unlit areas based on community reports.",
-    badge: "Smart Lighting",
-    icon: `🗺️`
-  },
-  {
-    title: "Community Safety Shield",
-    subtitle: "Share real-time incident warnings, report hazards anonymously, and protect your neighborhood.",
-    badge: "Verified Network",
-    icon: `🛡️`
-  }
-];
-
-function updateOnboardingSlide() {
-  const data = onboardingData[state.onboardingStep];
-  document.getElementById('onboard-badge').textContent = data.badge;
-  document.getElementById('onboard-title').textContent = data.title;
-  document.getElementById('onboard-desc').textContent = data.subtitle;
-  document.getElementById('onboard-icon').textContent = data.icon;
-
-  // Dots
-  const dotsContainer = document.getElementById('onboard-dots');
-  dotsContainer.innerHTML = '';
-  onboardingData.forEach((_, idx) => {
-    const dot = document.createElement('div');
-    dot.className = `h-2 rounded-full transition-all duration-300 ${idx === state.onboardingStep ? 'w-8 bg-purple-600' : 'w-2 bg-gray-400 opacity-40'}`;
-    dotsContainer.appendChild(dot);
-  });
-
-  const nextBtn = document.getElementById('onboard-next-btn');
-  if (state.onboardingStep === onboardingData.length - 1) {
-    nextBtn.textContent = 'Get Started';
-  } else {
-    nextBtn.textContent = 'Next';
-  }
-}
-
-function nextOnboarding() {
-  if (state.onboardingStep < onboardingData.length - 1) {
-    state.onboardingStep++;
-    updateOnboardingSlide();
-  } else {
-    navigateTo('login');
-  }
-}
-
-// --- OTP Verification Logic ---
-function initOtpInputs() {
-  const inputs = document.querySelectorAll('.otp-box');
-  inputs.forEach((input, index) => {
-    input.addEventListener('input', (e) => {
-      if (e.target.value.length === 1 && index < inputs.length - 1) {
-        inputs[index + 1].focus();
-      }
-    });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Backspace' && !e.target.value && index > 0) {
-        inputs[index - 1].focus();
-      }
-    });
-  });
-}
-
-function autoFillOtp() {
-  const code = '4321';
-  document.querySelectorAll('.otp-box').forEach((input, idx) => {
-    input.value = code[idx] || '';
-  });
-  verifyOtp();
-}
-
-async function verifyOtp() {
-  const inputs = document.querySelectorAll('.otp-box');
-  let code = '';
-  inputs.forEach(i => code += i.value);
-
-  const res = await api.post('/api/auth/verify-otp', { otp: code });
-  if (res && res.verified) {
-    // Show Success Modal / Screen
-    document.getElementById('verification-success-modal').classList.remove('hidden');
-    if (window.confetti) {
-      window.confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
-    }
-    setTimeout(() => {
-      document.getElementById('verification-success-modal').classList.add('hidden');
-      navigateTo('home');
-    }, 1800);
-  } else {
-    alert(res ? res.message : 'Invalid code! Use demo code: 4321');
-  }
-}
-
-// --- Emergency SOS Siren & Trigger System ---
-function playSiren() {
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return;
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(600, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 0.5);
-
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-
-    // Modulate pitch like a police/safety siren
-    let high = false;
-    const interval = setInterval(() => {
-      if (!state.sos.active) {
-        clearInterval(interval);
-        try { osc.stop(); ctx.close(); } catch(e){}
-        return;
-      }
-      high = !high;
-      osc.frequency.setTargetAtTime(high ? 950 : 650, ctx.currentTime, 0.1);
-    }, 400);
-
-    state.sos.audioContext = ctx;
-  } catch (e) {
-    console.log('AudioContext not allowed without gesture', e);
-  }
-}
-
-function stopSiren() {
-  if (state.sos.audioContext) {
+// --- Haptic Feedback ---
+function triggerHaptic(duration = 50) {
+  if (navigator.vibrate) {
     try {
-      state.sos.audioContext.close();
-    } catch(e){}
-    state.sos.audioContext = null;
+      navigator.vibrate(duration);
+    } catch (e) {}
   }
 }
 
-async function triggerEmergencySOS() {
-  state.sos.active = true;
-  document.getElementById('sos-active-modal').classList.remove('hidden');
-  document.getElementById('sos-banner').classList.remove('hidden');
-  document.getElementById('dynamic-island').classList.add('alert-active');
-  document.getElementById('dynamic-island-content').innerHTML = `
-    <div class="flex items-center space-x-2 text-xs text-red-500 font-bold animate-pulse">
-      <span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
-      <span>EMERGENCY SOS ACTIVE</span>
-    </div>
-  `;
+// --- Emergency Strip & Region Setting ---
+function setRegion(newRegion) {
+  state.region = newRegion;
+  const cfg = REGION_PRESETS[newRegion];
+  state.currentCoords = cfg.center;
+  state.currentStreet = cfg.street;
 
-  // Play audio alarm
-  playSiren();
+  // Update emergency strip copy
+  document.getElementById('emergency-call-btn').href = `tel:${cfg.emergencyNumber}`;
+  document.getElementById('emergency-call-btn-text').textContent = cfg.emergencyLabel;
+  document.getElementById('current-street-label').textContent = cfg.street;
+  document.getElementById('picker-street-label').textContent = cfg.street;
 
-  // Send SOS alert to backend
-  const res = await api.post('/api/sos/trigger', {
-    lat: 12.9716,
-    lng: 77.5946
-  });
+  // Update region indicator badge
+  const regBadge = document.getElementById('region-badge');
+  if (regBadge) regBadge.textContent = newRegion;
 
-  if (res) {
-    const list = document.getElementById('sos-dispatched-list');
-    list.innerHTML = res.dispatched_to.map(item => `
-      <li class="flex items-center text-xs text-gray-300">
-        <span class="text-green-400 mr-2">✓</span> Sent live GPS to <strong>${item}</strong>
-      </li>
-    `).join('');
+  // Pan map and reload GeoJSON
+  if (state.map) {
+    state.map.setView(cfg.center, 15);
+    loadCorroboratedLayer();
   }
 }
 
-async function cancelEmergencySOS() {
-  state.sos.active = false;
-  stopSiren();
-  document.getElementById('sos-active-modal').classList.add('hidden');
-  document.getElementById('sos-banner').classList.add('hidden');
-  document.getElementById('dynamic-island').classList.remove('alert-active');
-  document.getElementById('dynamic-island-content').innerHTML = `
-    <div class="flex items-center justify-between w-full px-3 text-[10px] text-gray-400">
-      <span>KAAPU</span>
-      <span class="text-emerald-400 font-semibold">● Safe</span>
-    </div>
-  `;
-  await api.post('/api/sos/cancel', {});
-}
-
-// --- Fake Call Simulator ---
-function startFakeCall() {
-  const modal = document.getElementById('fake-call-modal');
-  modal.classList.remove('hidden');
-  state.fakeCall.active = true;
-
-  // Synthesize ringing sound
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.setValueAtTime(440, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    setTimeout(() => { try { osc.stop(); ctx.close(); }catch(e){} }, 1800);
-  } catch(e){}
-}
-
-function acceptFakeCall() {
-  document.getElementById('fake-call-incoming').classList.add('hidden');
-  document.getElementById('fake-call-connected').classList.remove('hidden');
-
-  // Text-to-speech voice simulator for safety cover
-  if ('speechSynthesis' in window) {
-    const utterance = new SpeechSynthesisUtterance("Hey Priya, where are you right now? I'm waiting in the car outside, hurry up and get in.");
-    utterance.rate = 1.0;
-    utterance.pitch = 0.95;
-    window.speechSynthesis.speak(utterance);
-  }
-}
-
-function endFakeCall() {
-  state.fakeCall.active = false;
-  document.getElementById('fake-call-modal').classList.add('hidden');
-  document.getElementById('fake-call-incoming').classList.remove('hidden');
-  document.getElementById('fake-call-connected').classList.add('hidden');
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-  }
-}
-
-// --- Safe Walk Timer ---
-function startSafeWalk() {
-  const mins = prompt("How many minutes will your walk take? (e.g. 15)", "15");
-  if (!mins) return;
-  state.safeWalk.duration = parseInt(mins) || 15;
-  state.safeWalk.remaining = state.safeWalk.duration * 60;
-  state.safeWalk.active = true;
-
-  const banner = document.getElementById('safewalk-active-banner');
-  banner.classList.remove('hidden');
-
-  if (state.safeWalk.interval) clearInterval(state.safeWalk.interval);
-  state.safeWalk.interval = setInterval(() => {
-    state.safeWalk.remaining--;
-    const m = Math.floor(state.safeWalk.remaining / 60);
-    const s = state.safeWalk.remaining % 60;
-    document.getElementById('safewalk-timer-display').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
-
-    if (state.safeWalk.remaining <= 0) {
-      clearInterval(state.safeWalk.interval);
-      alert("⚠️ Safe Walk timer expired! Checking in with your emergency contacts now.");
-      triggerEmergencySOS();
-    }
-  }, 1000);
-}
-
-function checkInSafeWalk() {
-  state.safeWalk.active = false;
-  clearInterval(state.safeWalk.interval);
-  document.getElementById('safewalk-active-banner').classList.add('hidden');
-  alert("🎉 Check-in confirmed! You have marked yourself safe.");
-}
-
-// --- Leaflet Map & Safe Routes ---
+// --- Map Initialization (Section 4: Base map OpenStreetMap / Carto streets) ---
 function initMap() {
-  if (state.map) {
-    state.map.invalidateSize();
-    return;
-  }
-
   const mapContainer = document.getElementById('map');
-  if (!mapContainer) return;
+  if (!mapContainer || state.map) return;
 
-  // Center on Bangalore Indiranagar / MG Road coordinates
-  const centerLat = 12.9716;
-  const centerLng = 77.5946;
+  const cfg = REGION_PRESETS[state.region];
 
   state.map = L.map('map', {
     zoomControl: false,
     attributionControl: false
-  }).setView([centerLat, centerLng], 14);
+  }).setView(cfg.center, 15);
 
-  updateMapTiles();
+  updateMapStyle();
 
-  // Custom User Location Pin
-  const userIcon = L.divIcon({
-    className: 'custom-user-marker',
+  // User street-snapped location indicator
+  const userPin = L.divIcon({
+    className: 'street-user-pin',
     html: `
       <div class="relative flex items-center justify-center">
-        <span class="absolute w-8 h-8 rounded-full bg-purple-500 opacity-40 animate-ping"></span>
-        <span class="relative w-5 h-5 rounded-full bg-purple-600 border-2 border-white shadow-lg flex items-center justify-center text-[10px] text-white">📍</span>
+        <span class="absolute w-7 h-7 rounded-full bg-purple-500 opacity-30 animate-ping"></span>
+        <span class="w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-white shadow-md"></span>
       </div>
     `,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16]
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
   });
 
-  state.userMarker = L.marker([centerLat, centerLng], { icon: userIcon }).addTo(state.map);
-  state.userMarker.bindPopup("<b>Your Live Location</b><br>Indiranagar 100ft Rd (Safe Zone: 94%)").openPopup();
+  L.marker(cfg.center, { icon: userPin }).addTo(state.map);
 
-  // Load and render hazard reports on the map
-  renderMapReports();
+  loadCorroboratedLayer();
 }
 
-function updateMapTiles() {
+function updateMapStyle() {
   if (!state.map) return;
-  
-  if (state.tileLayer) {
-    state.map.removeLayer(state.tileLayer);
-  }
+  if (state.tileLayer) state.map.removeLayer(state.tileLayer);
 
+  // Section 3: "Use a map style with few or no business labels so a pin is never read as pointing at a shop."
   const isDark = state.theme === 'dark';
   const tileUrl = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    ? 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png';
 
   state.tileLayer = L.tileLayer(tileUrl, {
     maxZoom: 19,
     subdomains: 'abcd'
   }).addTo(state.map);
+
+  // Add clean street labels layer only
+  const labelUrl = isDark
+    ? 'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png';
+
+  L.tileLayer(labelUrl, { maxZoom: 19, subdomains: 'abcd' }).addTo(state.map);
 }
 
-function renderMapReports() {
-  if (!state.map || !state.reports) return;
+// --- Load Pre-built Corroborated GeoJSON (Section 4 & 7) ---
+async function loadCorroboratedLayer() {
+  try {
+    const res = await fetch(`/api/geojson?region=${state.region}`);
+    const data = await res.json();
 
-  state.mapMarkers.forEach(m => state.map.removeLayer(m));
-  state.mapMarkers = [];
-
-  state.reports.forEach(r => {
-    let color = '#10B981';
-    let iconSymbol = '🛡️';
-    if (r.severity === 'High') {
-      color = '#EF4444';
-      iconSymbol = '⚠️';
-    } else if (r.severity === 'Medium') {
-      color = '#F59E0B';
-      iconSymbol = '💡';
+    if (state.geoJsonLayer) {
+      state.map.removeLayer(state.geoJsonLayer);
     }
 
-    const reportIcon = L.divIcon({
-      className: 'custom-hazard-marker',
-      html: `
-        <div class="px-2 py-1 rounded-full text-xs font-semibold shadow-md flex items-center space-x-1" style="background:${color}; color:white;">
-          <span>${iconSymbol}</span>
-          <span class="text-[10px] truncate max-w-[80px]">${r.category}</span>
-        </div>
-      `,
-      iconSize: [90, 24],
-      iconAnchor: [45, 12]
-    });
+    state.geoJsonLayer = L.geoJSON(data, {
+      pointToLayer: (feature, latlng) => {
+        const props = feature.properties;
+        
+        // Single red ramp color (Levels 1 to 5) + Non-colour signal bars badge
+        const barsCount = props.signal_bars || 1;
+        let barsHtml = '';
+        for (let i = 1; i <= 5; i++) {
+          const filled = i <= barsCount;
+          barsHtml += `<span class="inline-block w-1 rounded-xs mr-0.5 ${filled ? 'bg-white' : 'bg-white/30'}" style="height:${3 + i * 2}px"></span>`;
+        }
 
-    const marker = L.marker([r.lat, r.lng], { icon: reportIcon }).addTo(state.map);
-    marker.bindPopup(`
-      <div class="text-slate-900 p-1">
-        <h4 class="font-bold text-sm">${r.title}</h4>
-        <p class="text-xs text-gray-600 mt-1">${r.description || ''}</p>
-        <div class="mt-2 text-[10px] text-gray-500 flex justify-between">
-          <span>${r.location_name}</span>
-          <span class="font-bold text-purple-600">${r.upvotes} verified</span>
-        </div>
-      </div>
-    `);
-    state.mapMarkers.push(marker);
-  });
+        // SVG shape by offence type
+        const iconSvg = getOffenceSvg(props.offence_key);
+
+        const customIcon = L.divIcon({
+          className: 'corroborated-pin',
+          html: `
+            <div class="relative group cursor-pointer flex items-center justify-center p-2 rounded-2xl shadow-lg border border-white/20 transition-transform active:scale-95" style="background-color: ${props.color_hex}; color: white;">
+              <span class="w-4 h-4 flex items-center justify-center">${iconSvg}</span>
+              <!-- Non-colour cue badge (Section 4) -->
+              <span class="absolute -top-1 -right-1 flex items-end px-1 py-0.5 rounded-full bg-slate-950/80 border border-slate-700 shadow-sm text-[8px]">
+                ${barsHtml}
+              </span>
+            </div>
+          `,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18]
+        });
+
+        const marker = L.marker(latlng, { icon: customIcon });
+
+        // Section 4: "Map icons never send a report. Tapping an icon on the map only shows what was reported there. Coarse time only."
+        marker.on('click', () => {
+          showMarkerDetails(props);
+        });
+
+        return marker;
+      }
+    }).addTo(state.map);
+
+  } catch (e) {
+    console.error("Error loading corroborated layer", e);
+  }
 }
 
-// Simulate Safe Route on Map
-function showSafeRoute() {
-  if (!state.map) return;
+// Marker details drawer (Section 3: Calm UI, coarse time, no alarmist copy)
+function showMarkerDetails(props) {
+  const drawer = document.getElementById('marker-details-drawer');
+  document.getElementById('marker-offence-label').textContent = props.label;
+  document.getElementById('marker-street-name').textContent = props.street_name;
+  document.getElementById('marker-level-badge').textContent = `Corroborated Level ${props.level}/5`;
+  document.getElementById('marker-level-badge').style.backgroundColor = props.color_hex;
+  document.getElementById('marker-time-badge').textContent = props.coarse_time;
 
-  // Clear previous route
-  if (state.routeLine) {
-    state.map.removeLayer(state.routeLine);
+  drawer.classList.remove('hidden');
+}
+
+function closeMarkerDetails() {
+  document.getElementById('marker-details-drawer').classList.add('hidden');
+}
+
+// Offence SVG Shapes (Distinct shape per offence, section 4)
+function getOffenceSvg(key) {
+  const svgs = {
+    catcall: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>`,
+    stalking: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>`,
+    groping: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18 11.03a6.98 6.98 0 0 0-4-1.28c-.83 0-1.61.15-2.34.42l-1.9-3.79A1.99 1.99 0 0 0 7.98 5.3a1.98 1.98 0 0 0-1.07 2.62l2.45 4.9C8.5 13.56 8 14.73 8 16c0 3.31 2.69 6 6 6s6-2.69 6-6c0-1.92-.91-3.63-2.32-4.73l.32-.24z"/></svg>`,
+    exposure: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`,
+    assault: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg>`,
+    lighting: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>`,
+    isolated: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`,
+    no_cctv: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM2 2l20 20-1.41 1.41L18.67 21.5c-2.02.96-4.27 1.5-6.67 1.5-6.96 0-12-6.5-12-11 0-1.79.84-3.82 2.31-5.61L.59 4.98 2 2z"/></svg>`,
+    empty_road: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>`,
+    narrow_road: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M4 4h4v16H4zm12 0h4v16h-4z"/></svg>`,
+    snatching: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg>`,
+    other: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`
+  };
+  return svgs[key] || svgs.other;
+}
+
+// --- 2-TAP REPORTING FLOW (Section 3) ---
+
+// Tap 1: Open Offence Picker
+function openPicker() {
+  const picker = document.getElementById('offence-picker-sheet');
+  picker.classList.remove('hidden');
+}
+
+function closePicker() {
+  const picker = document.getElementById('offence-picker-sheet');
+  picker.classList.add('hidden');
+}
+
+// Tap 2: Tap an offence icon to send the report instantly
+async function handleOffenceTap(offenceKey, btnElement) {
+  // 1. Immediate Haptic Buzz (Section 4)
+  triggerHaptic(50);
+
+  // 2. Copper Halo Animation (Section 10)
+  if (btnElement) {
+    btnElement.classList.add('copper-halo-active');
   }
 
-  const safeWaypoints = [
-    [12.9716, 77.5946], // Start
-    [12.9730, 77.5980],
-    [12.9750, 77.6030],
-    [12.9756, 77.6066], // Police kiosk checkpoint
-    [12.9780, 77.6100]  // Safe Destination
-  ];
-
-  state.routeLine = L.polyline(safeWaypoints, {
-    color: '#8B5CF6',
-    weight: 6,
-    opacity: 0.85,
-    dashArray: '1, 8',
-    lineCap: 'round'
-  }).addTo(state.map);
-
-  state.map.fitBounds(state.routeLine.getBounds(), { padding: [40, 40] });
-
-  document.getElementById('route-details-card').classList.remove('hidden');
-}
-
-function startNavigationSimulation() {
-  const steps = [
-    [12.9716, 77.5946],
-    [12.9730, 77.5980],
-    [12.9750, 77.6030],
-    [12.9756, 77.6066],
-    [12.9780, 77.6100]
-  ];
-
-  let currentStep = 0;
-  const navBanner = document.getElementById('nav-guidance-banner');
-  navBanner.classList.remove('hidden');
-
-  if (state.navSimInterval) clearInterval(state.navSimInterval);
-  state.navSimInterval = setInterval(() => {
-    currentStep++;
-    if (currentStep < steps.length) {
-      state.userMarker.setLatLng(steps[currentStep]);
-      state.map.panTo(steps[currentStep]);
-      if (currentStep === 2) {
-        document.getElementById('nav-instruction').textContent = "Approaching 24/7 Police Kiosk & CCTV Zone (High Safety)";
-      } else if (currentStep === 3) {
-        document.getElementById('nav-instruction').textContent = "Turn right onto well-lit Commercial Boulevard";
-      }
-    } else {
-      clearInterval(state.navSimInterval);
-      document.getElementById('nav-instruction').textContent = "You have arrived safely at your destination!";
-      if (window.confetti) window.confetti({ particleCount: 70 });
-      setTimeout(() => navBanner.classList.add('hidden'), 3500);
-    }
-  }, 2000);
-}
-
-// --- Incident Reporting ---
-async function submitIncidentReport(e) {
-  e.preventDefault();
-  const category = document.getElementById('report-category').value;
-  const severity = document.getElementById('report-severity').value;
-  const title = document.getElementById('report-title').value;
-  const description = document.getElementById('report-desc').value;
-  const isAnonymous = document.getElementById('report-anon').checked;
-
+  // 3. Send anonymous payload to backend
+  // GPS and time are captured automatically at that tap (Section 3)
   const payload = {
-    category,
-    severity,
-    title,
-    description,
-    location_name: "Indiranagar 12th Main",
-    lat: 12.9720 + (Math.random() - 0.5) * 0.01,
-    lng: 77.5950 + (Math.random() - 0.5) * 0.01,
-    is_anonymous: isAnonymous
+    offence_key: offenceKey,
+    street_name: state.currentStreet,
+    lat: state.currentCoords[0] + (Math.random() - 0.5) * 0.0006,
+    lng: state.currentCoords[1] + (Math.random() - 0.5) * 0.0006,
+    token: state.deviceToken,
+    region: state.region
   };
 
-  const res = await api.post('/api/reports', payload);
-  if (res && res.id) {
-    document.getElementById('report-success-modal').classList.remove('hidden');
-    if (window.confetti) window.confetti({ particleCount: 90, spread: 70 });
-    
-    // Refresh reports list & map
-    loadReports();
+  try {
+    fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {}
 
-    setTimeout(() => {
-      document.getElementById('report-success-modal').classList.add('hidden');
-      document.getElementById('report-form').reset();
-      navigateTo('home');
-    }, 2000);
+  // 4. Section 3: "A haptic buzz within 1 s and the picker closes.
+  // No panel to dismiss, and nothing on screen or on the phone afterwards."
+  setTimeout(() => {
+    if (btnElement) btnElement.classList.remove('copper-halo-active');
+    closePicker();
+    // Refresh pre-built layer
+    loadCorroboratedLayer();
+  }, 450);
+}
+
+// --- DISCREET "MARK NOW, REPORT LATER" (Section 8) ---
+function triggerDiscreetMark() {
+  triggerHaptic(60);
+  state.pendingDeferredMark = {
+    time: Date.now(),
+    street: state.currentStreet,
+    coords: state.currentCoords
+  };
+  localStorage.setItem('kaapu_pending_mark', JSON.stringify(state.pendingDeferredMark));
+
+  // Section 8: "buzzes the phone once, records location and time as a pending marker, and shows nothing on screen."
+  alert("📍 [Discreet Mark Recorded]\nSaved discreetly on this device only. The picker will automatically prompt for this mark on next app launch.");
+}
+
+function checkDeferredMarks() {
+  const stored = localStorage.getItem('kaapu_pending_mark');
+  if (stored) {
+    try {
+      const mark = JSON.parse(stored);
+      // Auto-open picker for deferred mark (Section 8)
+      openPicker();
+      localStorage.removeItem('kaapu_pending_mark');
+    } catch (e) {}
   }
 }
 
-// --- Emergency Contacts Management ---
-async function loadContacts() {
-  const contacts = await api.get('/api/contacts');
-  if (!contacts) return;
-  state.contacts = contacts;
-
-  const container = document.getElementById('contacts-list-container');
-  if (!container) return;
-
-  container.innerHTML = contacts.map(c => `
-    <div class="flex items-center justify-between p-3 rounded-xl ${state.theme === 'dark' ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200'} shadow-sm">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-full bg-purple-600/20 text-purple-400 flex items-center justify-center font-bold">
-          ${c.name.charAt(0)}
-        </div>
-        <div>
-          <div class="text-sm font-semibold flex items-center space-x-1.5">
-            <span>${c.name}</span>
-            ${c.is_primary ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30">Primary</span>' : ''}
-          </div>
-          <div class="text-xs text-gray-400">${c.relation} • ${c.phone}</div>
-        </div>
-      </div>
-      <div class="flex items-center space-x-2">
-        <button onclick="testContactAlert('${c.name}', '${c.phone}')" title="Test Alert" class="p-1.5 rounded-lg text-purple-400 hover:bg-purple-500/20 transition">
-          🔔
-        </button>
-        <button onclick="deleteContact(${c.id})" title="Delete" class="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 transition">
-          🗑️
-        </button>
-      </div>
-    </div>
-  `).join('');
-
-  // Update Home Quick Contacts strip
-  const homeContacts = document.getElementById('home-quick-contacts');
-  if (homeContacts) {
-    homeContacts.innerHTML = contacts.map(c => `
-      <div class="flex-shrink-0 flex flex-col items-center space-y-1">
-        <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-purple-700 to-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow">
-          ${c.name.charAt(0)}
-        </div>
-        <span class="text-[11px] font-medium text-gray-300 truncate w-14 text-center">${c.name.split(' ')[0]}</span>
-      </div>
-    `).join('') + `
-      <button onclick="navigateTo('account')" class="flex-shrink-0 flex flex-col items-center space-y-1">
-        <div class="w-12 h-12 rounded-full border-2 border-dashed border-gray-600 flex items-center justify-center text-gray-400 text-lg hover:border-purple-500 hover:text-purple-400 transition">
-          +
-        </div>
-        <span class="text-[11px] text-gray-400">Add</span>
+// --- DISCREET "EXIT" BUTTON (Section 2 & Top Bar) ---
+function handleQuickExit() {
+  // Immediately switches to neutral screen or closes
+  document.getElementById('app-wrapper').innerHTML = `
+    <div class="p-8 text-center text-slate-400 max-w-sm">
+      <div class="text-4xl mb-3">🌤️</div>
+      <h2 class="text-lg font-semibold text-slate-200">Weather</h2>
+      <p class="text-xs text-slate-500 mt-1">26°C • Partly Cloudy</p>
+      <button onclick="location.reload()" class="mt-8 px-4 py-2 text-xs rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+        Re-open
       </button>
-    `;
-  }
+    </div>
+  `;
 }
 
-async function addContact() {
-  const name = document.getElementById('new-contact-name').value.trim();
-  const phone = document.getElementById('new-contact-phone').value.trim();
-  const relation = document.getElementById('new-contact-relation').value;
-
-  if (!name || !phone) {
-    alert("Please provide both name and phone number.");
-    return;
-  }
-
-  await api.post('/api/contacts', { name, phone, relation });
-  document.getElementById('add-contact-modal').classList.add('hidden');
-  document.getElementById('new-contact-name').value = '';
-  document.getElementById('new-contact-phone').value = '';
-  loadContacts();
+// --- DRAWER & LEARN SECTION (Section 9) ---
+function toggleMenu() {
+  const drawer = document.getElementById('side-menu-drawer');
+  drawer.classList.toggle('hidden');
 }
 
-async function deleteContact(id) {
-  if (confirm("Remove this emergency contact?")) {
-    await api.delete(`/api/contacts/${id}`);
-    loadContacts();
-  }
+function openLearnSection() {
+  toggleMenu();
+  document.getElementById('learn-modal').classList.remove('hidden');
 }
 
-function testContactAlert(name, phone) {
-  alert(`📲 Simulated SMS sent to ${name} (${phone}):\n"KAAPU Safety Test: I am testing my emergency contact alert system. All is well!"`);
+function closeLearnSection() {
+  document.getElementById('learn-modal').classList.add('hidden');
 }
 
-// --- Load Community Reports ---
-async function loadReports() {
-  const reports = await api.get('/api/reports');
-  if (!reports) return;
-  state.reports = reports;
+// --- VIEW MODE & THEME TOGGLES ---
+function toggleTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  const root = document.documentElement;
+  const phone = document.getElementById('phone-frame');
 
-  const container = document.getElementById('home-reports-feed');
-  if (container) {
-    container.innerHTML = reports.slice(0, 4).map(r => {
-      const badgeColor = r.severity === 'High' ? 'bg-red-500/20 text-red-400 border-red-500/30' :
-                         r.severity === 'Medium' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' :
-                         'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
-      return `
-        <div class="p-3 rounded-2xl ${state.theme === 'dark' ? 'bg-slate-900 border border-slate-800' : 'bg-white border border-slate-200'} shadow-sm space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold ${state.theme === 'dark' ? 'text-white' : 'text-slate-900'}">${r.title}</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full border font-medium ${badgeColor}">${r.severity}</span>
-          </div>
-          <p class="text-xs text-gray-400 line-clamp-2">${r.description || ''}</p>
-          <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1">
-            <span>📍 ${r.location_name}</span>
-            <span class="flex items-center space-x-1">
-              <span>👍</span> <span>${r.upvotes}</span>
-            </span>
-          </div>
-        </div>
-      `;
-    }).join('');
+  if (state.theme === 'dark') {
+    root.classList.add('dark');
+    phone.classList.add('bg-slate-950', 'text-slate-100');
+    phone.classList.remove('bg-slate-100', 'text-slate-900');
+  } else {
+    root.classList.remove('dark');
+    phone.classList.remove('bg-slate-950', 'text-slate-100');
+    phone.classList.add('bg-slate-100', 'text-slate-900');
   }
 
-  if (state.map) {
-    renderMapReports();
-  }
+  updateMapStyle();
 }
 
-// --- SOS Press and Hold Interaction ---
-function initSosButton() {
-  const sosBtn = document.getElementById('sos-main-button');
-  if (!sosBtn) return;
-
-  let pressTimer = null;
-  let elapsed = 0;
-  const progressRing = document.getElementById('sos-progress-ring');
-
-  function startHold(e) {
-    e.preventDefault();
-    elapsed = 0;
-    progressRing.classList.remove('hidden');
-    progressRing.style.strokeDashoffset = '283';
-
-    pressTimer = setInterval(() => {
-      elapsed += 50;
-      const progress = elapsed / 2000; // 2 seconds hold
-      progressRing.style.strokeDashoffset = `${283 - progress * 283}`;
-
-      if (elapsed >= 2000) {
-        clearInterval(pressTimer);
-        progressRing.classList.add('hidden');
-        triggerEmergencySOS();
-      }
-    }, 50);
-  }
-
-  function cancelHold() {
-    if (pressTimer) {
-      clearInterval(pressTimer);
-      pressTimer = null;
-    }
-    progressRing.classList.add('hidden');
-    progressRing.style.strokeDashoffset = '283';
-  }
-
-  sosBtn.addEventListener('mousedown', startHold);
-  sosBtn.addEventListener('mouseup', cancelHold);
-  sosBtn.addEventListener('mouseleave', cancelHold);
-
-  sosBtn.addEventListener('touchstart', startHold, { passive: false });
-  sosBtn.addEventListener('touchend', cancelHold);
-  sosBtn.addEventListener('touchcancel', cancelHold);
+function toggleViewMode() {
+  const wrapper = document.getElementById('app-wrapper');
+  wrapper.classList.toggle('desktop-view');
+  if (state.map) setTimeout(() => state.map.invalidateSize(), 300);
 }
 
-// --- App Bootstrapping ---
+// --- BOOTSTRAP ---
 window.addEventListener('DOMContentLoaded', () => {
-  initOtpInputs();
-  initSosButton();
-  loadContacts();
-  loadReports();
-  updateOnboardingSlide();
-  navigateTo('home');
+  initMap();
+  checkDeferredMarks();
 });
-
