@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KAAPU - Personal Safety & Safe Navigation Prototype</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            kaapu: {
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              200: '#DDD6FE',
+              300: '#C4B5FD',
+              400: '#A78BFA',
+              500: '#8B5CF6',
+              600: '#7C3AED',
+              700: '#6D28D9',
+              800: '#5B21B6',
+              900: '#4C1D95',
+              950: '#2E1065'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans select-none antialiased">
+
+  <!-- Top Prototype Control Bar (Figma Screen Jumper & Controls) -->
+  <header class="w-full bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-50">
+    <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-md shadow-purple-600/30 text-white font-bold text-sm">
+          🛡️
+        </div>
+        <span class="font-extrabold tracking-wider text-base bg-gradient-to-r from-purple-400 to-indigo-300 bg-clip-text text-transparent">KAAPU</span>
+      </div>
+      <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-medium">
+        ● Live on localhost:8000
+      </span>
+    </div>
+
+    <!-- Quick Flow Jumper Pills -->
+    <div class="flex items-center space-x-1.5 overflow-x-auto py-1 max-w-full text-xs">
+      <span class="text-gray-400 text-[11px] font-medium mr-1 hidden md:inline">Jump to Screen:</span>
+      <button onclick="navigateTo('splash')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="splash">Splash</button>
+      <button onclick="navigateTo('onboarding')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="onboarding">Onboarding</button>
+      <button onclick="navigateTo('login')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="login">Sign In</button>
+      <button onclick="navigateTo('verification')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="verification">OTP</button>
+      <button onclick="navigateTo('home')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition bg-purple-600 text-white" data-screen="home">Home</button>
+      <button onclick="navigateTo('map')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="map">Map & Routes</button>
+      <button onclick="navigateTo('report')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="report">Report</button>
+      <button onclick="navigateTo('account')" class="flow-pill px-2.5 py-1 rounded-full text-xs font-medium transition" data-screen="account">Account</button>
+    </div>
+
+    <!-- View & Theme Controls -->
+    <div class="flex items-center space-x-2">
+      <button onclick="toggleTheme()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-gray-300 flex items-center space-x-1 transition" title="Toggle Light/Dark Theme">
+        <span class="theme-icon">☀️</span>
+        <span class="hidden sm:inline">Theme</span>
+      </button>
+      <button id="view-mode-btn" onclick="toggleViewMode()" class="px-2.5 py-1 rounded-lg bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 border border-purple-500/30 text-xs flex items-center transition">
+        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+        <span>Expand View</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Prototype Canvas -->
+  <main id="app-wrapper" class="flex-1 flex items-center justify-center p-2 sm:p-4 transition-all">
+    
+    <!-- Mobile Phone Mockup Shell -->
+    <div id="phone-frame" class="phone-mockup bg-slate-950 text-slate-100 flex flex-col relative shadow-2xl">
+      
+      <!-- Dynamic Island / Top Notch -->
+      <div id="dynamic-island" class="dynamic-island flex items-center justify-center shadow-lg">
+        <div id="dynamic-island-content" class="w-full flex items-center justify-between px-3 text-[10px] text-gray-400">
+          <span class="font-bold tracking-wider text-purple-400">KAAPU</span>
+          <span class="text-emerald-400 font-medium">● Safe</span>
+        </div>
+      </div>
+
+      <!-- Top Phone Status Bar -->
+      <div class="w-full px-6 pt-3 pb-1 flex justify-between items-center text-[11px] font-semibold text-gray-400 z-40 select-none">
+        <span id="phone-clock">9:41</span>
+        <div class="flex items-center space-x-1.5">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 18.9c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0l1.29-1.29C8.59 19.64 10.22 20 12 20c4.97 0 9-4.03 9-9s-4.03-9-9-9z"/></svg>
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4z"/></svg>
+          <div class="w-5 h-2.5 border border-current rounded-sm p-0.5 flex items-center">
+            <div class="w-full h-full bg-current rounded-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Emergency Banner (Shows when SOS is active) -->
+      <div id="sos-banner" class="hidden w-full bg-red-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-between animate-pulse z-40">
+        <span class="flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+          <span>EMERGENCY SOS DISPATCHED</span>
+        </span>
+        <button onclick="cancelEmergencySOS()" class="bg-white text-red-700 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase shadow">
+          I'm Safe Now
+        </button>
+      </div>
+
+      <!-- Active Safe Walk Banner -->
+      <div id="safewalk-active-banner" class="hidden w-full bg-purple-700 text-white px-4 py-1.5 text-xs font-medium flex items-center justify-between z-40">
+        <span class="flex items-center space-x-1.5">
+          <span>🛡️ Safe Walk Monitored:</span>
+          <strong id="safewalk-timer-display" class="font-mono">15:00</strong>
+        </span>
+        <button onclick="checkInSafeWalk()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-0.5 rounded text-[10px] font-bold shadow">
+          Check In
+        </button>
+      </div>
+
+      <!-- Content Scrollable Body Area -->
+      <div class="flex-1 overflow-y-auto relative z-20 flex flex-col">
+
+        <!-- ==================== 1. SCREEN: SPLASH ==================== -->
+        <section id="screen-splash" class="screen-container flex-col items-center justify-between p-6 h-full text-center">
+          <div class="flex-1 flex flex-col items-center justify-center space-y-6">
+            <div class="relative">
+              <div class="w-28 h-28 rounded-3xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-500 flex items-center justify-center shadow-2xl shadow-purple-600/50 transform rotate-3">
+                <span class="text-5xl">🛡️</span>
+              </div>
+              <div class="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-emerald-500 text-white text-xs font-bold flex items-center justify-center border-2 border-slate-950">
+                ✓
+              </div>
+            </div>
+            <div>
+              <h1 class="text-3xl font-extrabold tracking-wider bg-gradient-to-r from-purple-400 to-indigo-300 bg-clip-text text-transparent">KAAPU</h1>
+              <p class="text-xs text-gray-400 mt-1.5 font-medium tracking-wide uppercase">Your Personal Safety Guardian</p>
+            </div>
+            <p class="text-xs text-gray-400 max-w-xs leading-relaxed">
+              Real-time emergency dispatch, AI safe route navigation, and verified community incident alerts.
+            </p>
+          </div>
+          <div class="w-full space-y-2.5 pb-6">
+            <button onclick="navigateTo('onboarding')" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-purple-600/30 transition transform active:scale-95">
+              Get Started
+            </button>
+            <button onclick="navigateTo('login')" class="w-full py-2.5 text-xs text-gray-400 hover:text-white transition">
+              I already have an account
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== 2. SCREEN: ONBOARDING ==================== -->
+        <section id="screen-onboarding" class="screen-container flex-col justify-between p-6 h-full text-center">
+          <div class="flex justify-end pt-2">
+            <button onclick="navigateTo('login')" class="text-xs text-gray-400 hover:text-white font-medium">Skip</button>
+          </div>
+          <div class="flex-1 flex flex-col items-center justify-center space-y-6">
+            <div id="onboard-icon" class="text-7xl filter drop-shadow-lg">🚨</div>
+            <div class="space-y-3">
+              <span id="onboard-badge" class="text-[11px] font-bold px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30 uppercase tracking-wider">
+                24/7 Response
+              </span>
+              <h2 id="onboard-title" class="text-2xl font-bold">Instant Emergency SOS</h2>
+              <p id="onboard-desc" class="text-xs text-gray-400 leading-relaxed max-w-xs">
+                Triple-click power button or tap SOS to notify family & emergency dispatch with live GPS in 3 seconds.
+              </p>
+            </div>
+            <!-- Progress Dots -->
+            <div id="onboard-dots" class="flex items-center space-x-2 pt-2"></div>
+          </div>
+          <div class="w-full pb-6">
+            <button id="onboard-next-btn" onclick="nextOnboarding()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm shadow-lg shadow-purple-600/30 transition transform active:scale-95">
+              Next
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== 3. SCREEN: LOGIN / SIGN UP ==================== -->
+        <section id="screen-login" class="screen-container flex-col p-6 h-full justify-between">
+          <div class="space-y-5 pt-2">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-purple-600/20 flex items-center justify-center text-purple-400 text-xl mb-3">
+                🛡️
+              </div>
+              <h2 class="text-2xl font-bold">Welcome to KAAPU</h2>
+              <p class="text-xs text-gray-400 mt-1">Enter your phone number to receive a secure login code.</p>
+            </div>
+
+            <div class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Mobile Number</label>
+                <div class="flex rounded-xl overflow-hidden border border-slate-700 bg-slate-900/60 focus-within:border-purple-500">
+                  <span class="px-3 py-3 bg-slate-800 text-xs font-semibold text-gray-300 border-r border-slate-700 flex items-center">
+                    🇮🇳 +91
+                  </span>
+                  <input id="login-phone" type="tel" value="98765 43210" class="flex-1 bg-transparent px-3 py-3 text-sm focus:outline-none" placeholder="Enter phone number">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Full Name</label>
+                <input id="login-name" type="text" value="Priya Sharma" class="w-full rounded-xl border border-slate-700 bg-slate-900/60 px-3.5 py-3 text-sm focus:outline-none focus:border-purple-500" placeholder="Priya Sharma">
+              </div>
+
+              <div class="flex items-center space-x-2 pt-1 text-xs text-gray-400">
+                <input type="checkbox" id="terms-check" checked class="rounded border-slate-700 text-purple-600 focus:ring-purple-500 bg-slate-800">
+                <label for="terms-check">I agree to Emergency Broadcast & Location Terms</label>
+              </div>
+            </div>
+
+            <button onclick="navigateTo('verification')" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm shadow-lg shadow-purple-600/30 transition transform active:scale-95">
+              Send Verification Code
+            </button>
+
+            <!-- Demo shortcut -->
+            <button onclick="navigateTo('home')" class="w-full py-2.5 rounded-xl border border-dashed border-purple-500/40 text-xs text-purple-400 hover:bg-purple-500/10 transition">
+              ⚡ Quick Demo Mode (Bypass to Home)
+            </button>
+          </div>
+
+          <div class="text-center text-[11px] text-gray-500 pb-4">
+            Secured with End-to-End Encryption
+          </div>
+        </section>
+
+        <!-- ==================== 4. SCREEN: VERIFICATION (OTP) ==================== -->
+        <section id="screen-verification" class="screen-container flex-col p-6 h-full justify-between text-center">
+          <div class="space-y-6 pt-4">
+            <div class="w-14 h-14 rounded-2xl bg-purple-600/20 text-purple-400 flex items-center justify-center text-3xl mx-auto shadow-inner">
+              📱
+            </div>
+            <div>
+              <h2 class="text-2xl font-bold">Verification Code</h2>
+              <p class="text-xs text-gray-400 mt-1.5">
+                We've sent a 4-digit code to <strong class="text-gray-200">+91 98765 43210</strong>
+              </p>
+            </div>
+
+            <!-- 4 OTP Input Boxes -->
+            <div class="flex justify-center space-x-3.5 pt-2">
+              <input type="text" maxlength="1" class="otp-box w-12 h-14 text-center text-xl font-bold rounded-2xl border-2 border-slate-700 bg-slate-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 focus:outline-none transition" autofocus>
+              <input type="text" maxlength="1" class="otp-box w-12 h-14 text-center text-xl font-bold rounded-2xl border-2 border-slate-700 bg-slate-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 focus:outline-none transition">
+              <input type="text" maxlength="1" class="otp-box w-12 h-14 text-center text-xl font-bold rounded-2xl border-2 border-slate-700 bg-slate-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 focus:outline-none transition">
+              <input type="text" maxlength="1" class="otp-box w-12 h-14 text-center text-xl font-bold rounded-2xl border-2 border-slate-700 bg-slate-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 focus:outline-none transition">
+            </div>
+
+            <div class="text-xs text-gray-400 flex items-center justify-center space-x-1">
+              <span>Resend code in</span>
+              <span class="text-purple-400 font-semibold font-mono">00:45</span>
+            </div>
+
+            <!-- Quick auto-fill button for testing -->
+            <button onclick="autoFillOtp()" class="px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs hover:bg-purple-500/30 transition">
+              ⚡ Auto-fill Demo Code (4321)
+            </button>
+          </div>
+
+          <div class="w-full space-y-2.5 pb-6">
+            <button onclick="verifyOtp()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm shadow-lg shadow-purple-600/30 transition transform active:scale-95">
+              Verify & Proceed
+            </button>
+            <button onclick="navigateTo('login')" class="w-full py-2 text-xs text-gray-400 hover:text-white">
+              Change phone number
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== 5. SCREEN: HOME DASHBOARD ==================== -->
+        <section id="screen-home" class="screen-container active flex-col p-4 space-y-4 pb-20">
+          
+          <!-- User Header -->
+          <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center space-x-3">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center font-bold text-base text-white shadow-md shadow-purple-600/30">
+                PS
+              </div>
+              <div>
+                <h3 class="text-sm font-bold flex items-center space-x-1">
+                  <span>Hi, Priya</span>
+                  <span class="text-xs">👋</span>
+                </h3>
+                <div class="flex items-center space-x-1 text-[11px] text-emerald-400 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span>Indiranagar • Safe Zone (94%)</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="flex items-center space-x-1.5">
+              <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-sm transition">
+                <span class="theme-icon">☀️</span>
+              </button>
+              <button onclick="navigateTo('account')" class="w-9 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700 flex items-center justify-center text-sm transition">
+                ⚙️
+              </button>
+            </div>
+          </div>
+
+          <!-- Giant Interactive SOS Emergency Button -->
+          <div class="relative flex flex-col items-center justify-center py-6 px-4 rounded-3xl bg-gradient-to-b from-red-950/40 to-slate-900 border border-red-500/20 shadow-xl overflow-hidden">
+            <div class="absolute inset-0 bg-red-600/5 backdrop-blur-3xl -z-10"></div>
+            
+            <!-- SVG Progress Ring for Hold-to-SOS -->
+            <div class="relative w-44 h-44 flex items-center justify-center">
+              <svg class="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" stroke="rgba(239, 68, 68, 0.2)" stroke-width="6" fill="transparent" />
+                <circle id="sos-progress-ring" class="hidden transition-all duration-75" cx="50" cy="50" r="45" stroke="#EF4444" stroke-width="6" fill="transparent" stroke-dasharray="283" stroke-dashoffset="283" stroke-linecap="round" />
+              </svg>
+
+              <!-- Central Circular Button -->
+              <button id="sos-main-button" class="w-36 h-36 rounded-full bg-gradient-to-tr from-red-600 to-red-500 text-white font-black text-2xl flex flex-col items-center justify-center shadow-2xl shadow-red-600/60 sos-pulse-anim active:scale-95 transition select-none">
+                <span class="tracking-widest">SOS</span>
+                <span class="text-[10px] font-semibold text-red-100 uppercase tracking-wider mt-1 opacity-90">HOLD 2 SEC</span>
+              </button>
+            </div>
+
+            <div class="text-center mt-3">
+              <span class="text-xs font-semibold text-red-300">Tap or hold to alert emergency services & family</span>
+              <div class="flex items-center justify-center space-x-2 mt-1 text-[11px] text-gray-400">
+                <span>Direct SMS</span>
+                <span>•</span>
+                <span>Live Coordinates</span>
+                <span>•</span>
+                <span>Police 112</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Tools Grid -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Tool 1: Safe Walk -->
+            <div onclick="startSafeWalk()" class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-purple-500/50 cursor-pointer transition space-y-1">
+              <div class="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center text-lg">
+                🛡️
+              </div>
+              <h4 class="text-xs font-bold">Safe Walk</h4>
+              <p class="text-[11px] text-gray-400">Monitored timer with auto-SOS alert</p>
+            </div>
+
+            <!-- Tool 2: Fake Call -->
+            <div onclick="startFakeCall()" class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/50 cursor-pointer transition space-y-1">
+              <div class="w-8 h-8 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-lg">
+                📞
+              </div>
+              <h4 class="text-xs font-bold">Fake Call</h4>
+              <p class="text-[11px] text-gray-400">Simulate rescue call with audio</p>
+            </div>
+
+            <!-- Tool 3: Map & Safe Routes -->
+            <div onclick="navigateTo('map')" class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-emerald-500/50 cursor-pointer transition space-y-1">
+              <div class="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center text-lg">
+                🗺️
+              </div>
+              <h4 class="text-xs font-bold">Safe Routes</h4>
+              <p class="text-[11px] text-gray-400">Well-lit roads & safety scores</p>
+            </div>
+
+            <!-- Tool 4: Report Incident -->
+            <div onclick="navigateTo('report')" class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-amber-500/50 cursor-pointer transition space-y-1">
+              <div class="w-8 h-8 rounded-xl bg-amber-600/20 text-amber-400 flex items-center justify-center text-lg">
+                ⚠️
+              </div>
+              <h4 class="text-xs font-bold">Report Hazard</h4>
+              <p class="text-[11px] text-gray-400">Dark lights, hazards, alerts</p>
+            </div>
+          </div>
+
+          <!-- Emergency Contacts Strip -->
+          <div class="space-y-2 pt-1">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-gray-200">Emergency Contacts</h4>
+              <button onclick="navigateTo('account')" class="text-[11px] text-purple-400 hover:underline">Manage</button>
+            </div>
+            <div id="home-quick-contacts" class="flex space-x-3 overflow-x-auto py-1">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+          <!-- Live Community Safety Reports Feed -->
+          <div class="space-y-2 pt-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-gray-200">Recent Safety Alerts Nearby</h4>
+              <button onclick="navigateTo('map')" class="text-[11px] text-purple-400 hover:underline">View on Map</button>
+            </div>
+            <div id="home-reports-feed" class="space-y-2">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. SCREEN: MAP & SAFE NAVIGATION ==================== -->
+        <section id="screen-map" class="screen-container flex-col h-full relative pb-16">
+          
+          <!-- Search Floating Card -->
+          <div class="absolute top-3 left-3 right-3 z-30 space-y-2">
+            <div class="flex items-center bg-slate-900/90 backdrop-blur-md rounded-2xl p-2 border border-slate-800 shadow-xl">
+              <span class="pl-2 pr-1 text-gray-400 text-sm">🔍</span>
+              <input type="text" placeholder="Search safe destination..." value="MG Road Metro Exit B" class="flex-1 bg-transparent text-xs text-white px-2 focus:outline-none">
+              <button onclick="showSafeRoute()" class="px-3 py-1.5 rounded-xl bg-purple-600 text-white font-bold text-[11px] shadow">
+                Route
+              </button>
+            </div>
+          </div>
+
+          <!-- Leaflet Interactive Map Container -->
+          <div id="map" class="w-full flex-1 min-h-[360px]"></div>
+
+          <!-- Navigation Guidance Banner -->
+          <div id="nav-guidance-banner" class="hidden absolute top-16 left-3 right-3 z-30 p-3 rounded-2xl bg-purple-900/90 border border-purple-500/50 backdrop-blur-md text-white shadow-2xl animate-bounce">
+            <div class="flex items-center space-x-2 text-xs font-bold">
+              <span>🧭</span>
+              <span id="nav-instruction">Head North along 100ft Road (CCTV Protected)</span>
+            </div>
+          </div>
+
+          <!-- Route Details Drawer Card -->
+          <div id="route-details-card" class="hidden absolute bottom-20 left-3 right-3 z-30 p-3.5 rounded-3xl bg-slate-900/95 border border-purple-500/40 backdrop-blur-md shadow-2xl space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30">
+                  96% Safety Score
+                </span>
+                <h4 class="text-xs font-bold mt-1">Recommended Safe Route (Via MG Road)</h4>
+              </div>
+              <div class="text-right">
+                <span class="text-sm font-black text-purple-400">14 min</span>
+                <span class="block text-[10px] text-gray-400">1.2 km</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-[10px] text-gray-300 py-1 border-y border-slate-800">
+              <div class="flex items-center space-x-1">
+                <span class="text-amber-400">💡</span> <span>Well Lit</span>
+              </div>
+              <div class="flex items-center space-x-1">
+                <span class="text-blue-400">📹</span> <span>CCTV Active</span>
+              </div>
+              <div class="flex items-center space-x-1">
+                <span class="text-emerald-400">👮</span> <span>Police Kiosk</span>
+              </div>
+            </div>
+
+            <div class="flex space-x-2 pt-1">
+              <button onclick="startNavigationSimulation()" class="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-md transition">
+                Start Safe Walk Navigation
+              </button>
+              <button onclick="document.getElementById('route-details-card').classList.add('hidden')" class="px-3 py-2 rounded-xl bg-slate-800 text-gray-300 text-xs">
+                Close
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 7. SCREEN: REPORT INCIDENT ==================== -->
+        <section id="screen-report" class="screen-container flex-col p-4 h-full space-y-4 pb-20">
+          <div>
+            <h2 class="text-lg font-bold">Report Safety Incident</h2>
+            <p class="text-xs text-gray-400">Help protect your community by reporting hazards anonymously.</p>
+          </div>
+
+          <form id="report-form" onsubmit="submitIncidentReport(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Incident Category</label>
+              <select id="report-category" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-purple-500">
+                <option value="Broken Street Light">💡 Broken / Dark Street Light</option>
+                <option value="Suspicious Activity">👤 Suspicious Activity / Loitering</option>
+                <option value="Harassment / Unsafe">⚠️ Harassment / Unsafe Stretch</option>
+                <option value="Road Hazard">🚧 Road Hazard / Obstruction</option>
+                <option value="Medical Emergency">🚑 Medical Emergency</option>
+                <option value="Safe Haven Verified">🛡️ Verified Safe Haven (24/7 Store/Guard)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Severity Level</label>
+              <select id="report-severity" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-gray-200 focus:outline-none focus:border-purple-500">
+                <option value="Low">Low (Informational / Safe Haven)</option>
+                <option value="Medium" selected>Medium (Needs Caution)</option>
+                <option value="High">High (Immediate Danger)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Short Title</label>
+              <input id="report-title" type="text" placeholder="e.g., Unlit stretch near metro pillar 12" required class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Description</label>
+              <textarea id="report-desc" rows="3" placeholder="Provide extra details for neighbors..." class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"></textarea>
+            </div>
+
+            <!-- Simulated Photo Upload -->
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Attach Photo (Optional)</label>
+              <div class="border-2 border-dashed border-slate-700 rounded-xl p-3 text-center cursor-pointer hover:border-purple-500 transition">
+                <span class="text-xl">📷</span>
+                <span class="block text-[11px] text-gray-400 mt-1">Tap to capture or upload photo</span>
+              </div>
+            </div>
+
+            <div class="flex items-center space-x-2 pt-1 text-xs text-gray-400">
+              <input type="checkbox" id="report-anon" checked class="rounded border-slate-700 text-purple-600 bg-slate-800">
+              <label for="report-anon">Post Anonymously (Hide my profile)</label>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition transform active:scale-95">
+              Submit Community Report
+            </button>
+          </form>
+        </section>
+
+        <!-- ==================== 8. SCREEN: ACCOUNT & CONTACTS ==================== -->
+        <section id="screen-account" class="screen-container flex-col p-4 h-full space-y-4 pb-20">
+          <!-- Profile Card -->
+          <div class="p-4 rounded-3xl bg-slate-900 border border-slate-800 flex items-center space-x-3.5 shadow-sm">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-500 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-purple-600/30">
+              PS
+            </div>
+            <div class="flex-1">
+              <h3 class="text-sm font-bold text-white">Priya Sharma</h3>
+              <p class="text-xs text-gray-400">+91 98765 43210</p>
+              <div class="flex items-center space-x-2 mt-1 text-[10px]">
+                <span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 font-semibold">Blood: O+</span>
+                <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30">Asthma Inhaler</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Emergency Contacts Section -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h4 class="text-xs font-bold text-gray-200">Trusted Emergency Contacts</h4>
+                <p class="text-[11px] text-gray-400">Alerted automatically when SOS is triggered</p>
+              </div>
+              <button onclick="document.getElementById('add-contact-modal').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-bold shadow transition">
+                + Add
+              </button>
+            </div>
+
+            <div id="contacts-list-container" class="space-y-2">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+          <!-- Safety Settings & Hardware Triggers -->
+          <div class="space-y-2.5 pt-1">
+            <h4 class="text-xs font-bold text-gray-200">SOS Trigger Preferences</h4>
+            
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs font-semibold block">Power Button Triple-Click</span>
+                  <span class="text-[10px] text-gray-400">Trigger SOS discreetly from locked screen</span>
+                </div>
+                <input type="checkbox" checked class="rounded text-purple-600 bg-slate-800">
+              </div>
+
+              <div class="flex items-center justify-between border-t border-slate-800 pt-2.5">
+                <div>
+                  <span class="text-xs font-semibold block">Shake to Trigger Alert</span>
+                  <span class="text-[10px] text-gray-400">Vigorous shake sends emergency ping</span>
+                </div>
+                <input type="checkbox" checked class="rounded text-purple-600 bg-slate-800">
+              </div>
+
+              <div class="flex items-center justify-between border-t border-slate-800 pt-2.5">
+                <div>
+                  <span class="text-xs font-semibold block">Auto-Record Emergency Audio</span>
+                  <span class="text-[10px] text-gray-400">Save 60s background audio clip upon SOS</span>
+                </div>
+                <input type="checkbox" checked class="rounded text-purple-600 bg-slate-800">
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 text-center">
+            <button onclick="navigateTo('login')" class="text-xs text-red-400 hover:underline">
+              Log Out of Account
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ==================== FIXED BOTTOM NAVIGATION BAR ==================== -->
+      <nav id="bottom-nav" class="absolute bottom-0 left-0 right-0 h-16 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800/80 px-4 flex items-center justify-around z-40">
+        <button onclick="navigateTo('home')" class="bottom-nav-item flex flex-col items-center space-y-1 text-purple-500 font-bold transition" data-screen="home">
+          <span class="text-lg">🏠</span>
+          <span class="text-[10px]">Home</span>
+        </button>
+        <button onclick="navigateTo('map')" class="bottom-nav-item flex flex-col items-center space-y-1 text-gray-400 hover:text-white transition" data-screen="map">
+          <span class="text-lg">🗺️</span>
+          <span class="text-[10px]">Map</span>
+        </button>
+        <button onclick="navigateTo('report')" class="bottom-nav-item flex flex-col items-center space-y-1 text-gray-400 hover:text-white transition" data-screen="report">
+          <span class="text-lg">🚨</span>
+          <span class="text-[10px]">Report</span>
+        </button>
+        <button onclick="navigateTo('account')" class="bottom-nav-item flex flex-col items-center space-y-1 text-gray-400 hover:text-white transition" data-screen="account">
+          <span class="text-lg">👤</span>
+          <span class="text-[10px]">Account</span>
+        </button>
+      </nav>
+
+      <!-- Bottom Phone Indicator Bar -->
+      <div class="home-indicator"></div>
+
+      <!-- ==================== MODAL: EMERGENCY SOS ACTIVE ==================== -->
+      <div id="sos-active-modal" class="hidden absolute inset-0 bg-red-950/95 backdrop-blur-xl z-50 flex flex-col justify-between p-6 emergency-flashing text-white">
+        <div class="text-center pt-8 space-y-3">
+          <div class="w-20 h-20 rounded-full bg-red-600 mx-auto flex items-center justify-center text-4xl shadow-2xl animate-ping">
+            🚨
+          </div>
+          <h2 class="text-2xl font-black tracking-wider uppercase text-red-100">EMERGENCY SOS ACTIVE</h2>
+          <p class="text-xs text-red-200">
+            Live GPS broadcast sent to Emergency Dispatch & Loved Ones.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-black/40 border border-red-500/40 space-y-2">
+          <h4 class="text-xs font-bold text-red-300">Live Status:</h4>
+          <ul id="sos-dispatched-list" class="space-y-1.5">
+            <li class="flex items-center text-xs text-gray-200">
+              <span class="text-green-400 mr-2">✓</span> Police Control Room (112)
+            </li>
+          </ul>
+        </div>
+
+        <div class="space-y-2.5 pb-6">
+          <a href="tel:112" class="w-full py-3.5 rounded-2xl bg-white text-red-700 font-black text-sm flex items-center justify-center space-x-2 shadow-2xl">
+            <span>📞</span> <span>Call Police (112) Now</span>
+          </a>
+          <button onclick="cancelEmergencySOS()" class="w-full py-3 rounded-2xl bg-red-700/80 hover:bg-red-700 text-white font-bold text-xs border border-red-400/40 shadow">
+            Cancel Alert (I Am Safe)
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: FAKE CALL SIMULATOR ==================== -->
+      <div id="fake-call-modal" class="hidden absolute inset-0 bg-slate-950 z-50 flex flex-col justify-between p-6 text-white">
+        
+        <!-- Incoming Screen -->
+        <div id="fake-call-incoming" class="flex-1 flex flex-col justify-between py-10 text-center">
+          <div class="space-y-3">
+            <div class="w-24 h-24 rounded-full bg-purple-600 mx-auto flex items-center justify-center text-4xl shadow-2xl">
+              👨
+            </div>
+            <h3 class="text-2xl font-bold">Dad (Emergency Backup)</h3>
+            <span class="text-xs text-emerald-400 animate-pulse font-medium">Incoming Call...</span>
+          </div>
+
+          <div class="flex justify-around items-center px-4">
+            <!-- Decline -->
+            <button onclick="endFakeCall()" class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-2xl shadow-lg active:scale-90 transition">
+              📵
+            </button>
+            <!-- Accept -->
+            <button onclick="acceptFakeCall()" class="w-16 h-16 rounded-full bg-emerald-600 flex items-center justify-center text-2xl shadow-lg animate-bounce active:scale-90 transition">
+              📞
+            </button>
+          </div>
+        </div>
+
+        <!-- Connected Screen -->
+        <div id="fake-call-connected" class="hidden flex-1 flex flex-col justify-between py-10 text-center">
+          <div class="space-y-3">
+            <div class="w-20 h-20 rounded-full bg-emerald-600 mx-auto flex items-center justify-center text-3xl shadow-xl">
+              👨
+            </div>
+            <h3 class="text-xl font-bold">Dad</h3>
+            <span class="text-xs text-gray-400 font-mono">00:14 • Connected</span>
+            <p class="text-xs text-purple-300 px-6 italic">"Hey Priya, where are you right now? I'm waiting in the car outside, hurry up!"</p>
+          </div>
+
+          <div>
+            <button onclick="endFakeCall()" class="w-16 h-16 rounded-full bg-red-600 mx-auto flex items-center justify-center text-2xl shadow-lg active:scale-90 transition">
+              📵
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== MODAL: ADD EMERGENCY CONTACT ==================== -->
+      <div id="add-contact-modal" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="w-full bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3.5 shadow-2xl">
+          <h3 class="text-sm font-bold text-white">Add Emergency Contact</h3>
+          
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Name</label>
+              <input id="new-contact-name" type="text" placeholder="e.g. Brother / Ankit" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Phone Number</label>
+              <input id="new-contact-phone" type="tel" placeholder="+91 98..." class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-400 mb-1">Relationship</label>
+              <select id="new-contact-relation" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                <option value="Parent">Parent</option>
+                <option value="Partner">Partner</option>
+                <option value="Sibling">Sibling</option>
+                <option value="Friend">Friend</option>
+                <option value="Colleague">Colleague</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex space-x-2 pt-2">
+            <button onclick="addContact()" class="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow transition">
+              Save Contact
+            </button>
+            <button onclick="document.getElementById('add-contact-modal').classList.add('hidden')" class="px-4 py-2.5 rounded-xl bg-slate-800 text-gray-300 text-xs">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: SUCCESS CONFIRMATION ==================== -->
+      <div id="verification-success-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-4xl mb-4 border border-emerald-500/40 animate-bounce">
+          ✓
+        </div>
+        <h3 class="text-xl font-bold">Identity Verified!</h3>
+        <p class="text-xs text-gray-400 mt-1">Welcome to KAAPU Safety Shield</p>
+      </div>
+
+      <div id="report-success-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-20 h-20 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-4xl mb-4 border border-emerald-500/40 animate-bounce">
+          🛡️
+        </div>
+        <h3 class="text-xl font-bold">Report Broadcasted!</h3>
+        <p class="text-xs text-gray-400 mt-1 max-w-xs">Your community report has been logged and pinned to the live safety map.</p>
+      </div>
+
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,159 @@
+/* KAAPU Safety App - Custom Styles & Animations */
+:root {
+  --primary: #7C3AED;
+  --primary-hover: #6D28D9;
+  --primary-light: #DDD6FE;
+  --primary-dark: #4C1D95;
+  --safe-green: #10B981;
+  --warn-amber: #F59E0B;
+  --danger-red: #EF4444;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.7);
+}
+
+/* Glassmorphism */
+.glass-panel {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* SOS Button Ripple Animations */
+@keyframes sos-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 20px rgba(239, 68, 68, 0.25), 0 0 0 38px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+.sos-pulse-anim {
+  animation: sos-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes emergency-flash {
+  0%, 100% { background-color: rgba(239, 68, 68, 0.15); }
+  50% { background-color: rgba(239, 68, 68, 0.4); }
+}
+
+.emergency-flashing {
+  animation: emergency-flash 0.8s infinite;
+}
+
+/* Mobile Phone Frame Mockup */
+.phone-mockup {
+  width: 390px;
+  height: 844px;
+  max-width: 100%;
+  max-height: 92vh;
+  border-radius: 46px;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35), 0 0 0 12px #1e293b, 0 0 0 14px #475569;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+@media (max-width: 640px) {
+  .phone-mockup {
+    width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .phone-mockup-wrapper {
+    padding: 0 !important;
+  }
+}
+
+.desktop-view .phone-mockup {
+  width: 100% !important;
+  height: 90vh !important;
+  max-width: 900px !important;
+  border-radius: 24px !important;
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.3), 0 0 0 2px #6366f1 !important;
+}
+
+/* Screen Transitions */
+.screen-container {
+  display: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.screen-container.active {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Slide in from right */
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.slide-in {
+  animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Dynamic Island */
+.dynamic-island {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  height: 28px;
+  background-color: #000;
+  border-radius: 20px;
+  z-index: 60;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.dynamic-island.alert-active {
+  width: 240px;
+  height: 40px;
+  background-color: #1e1e1e;
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+}
+
+/* Home Bar */
+.home-indicator {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 130px;
+  height: 4px;
+  background-color: #94a3b8;
+  border-radius: 9999px;
+  z-index: 50;
+  opacity: 0.6;
+}
+
+/* Leaflet map custom heights and container */
+#map {
+  height: 100%;
+  width: 100%;
+  border-radius: 16px;
+  z-index: 10;
+}
+
