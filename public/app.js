@@ -362,8 +362,53 @@ function toggleViewMode() {
   if (state.map) setTimeout(() => state.map.invalidateSize(), 300);
 }
 
+// --- URL HASH CONTROLLER FOR AUTOMATED TOURS & DEMO RECORDING ---
+function handleHashStep() {
+  const hash = window.location.hash.replace('#', '');
+  const params = new URLSearchParams(hash);
+  const step = params.get('step');
+  if (!step) return;
+
+  if (step === 'home') {
+    closePicker();
+    closeMarkerDetails();
+  } else if (step === 'marker') {
+    closePicker();
+    showMarkerDetails({
+      label: "Catcall / Verbal harassment",
+      street_name: "Church Street Pedestrian Walk",
+      level: 3,
+      color_hex: "#EF4444",
+      coarse_time: "Recently corroborated"
+    });
+  } else if (step === 'picker') {
+    closeMarkerDetails();
+    openPicker();
+  } else if (step === 'halo') {
+    closeMarkerDetails();
+    openPicker();
+    const btn = document.querySelector('.offence-btn');
+    if (btn) btn.classList.add('copper-halo-active');
+  } else if (step === 'after_report') {
+    closePicker();
+  } else if (step === 'uk') {
+    setRegion('UK');
+  } else if (step === 'in') {
+    setRegion('IN');
+  } else if (step === 'menu') {
+    document.getElementById('side-menu-drawer').classList.remove('hidden');
+  } else if (step === 'learn') {
+    document.getElementById('side-menu-drawer').classList.add('hidden');
+    document.getElementById('learn-modal').classList.remove('hidden');
+  } else if (step === 'exit') {
+    handleQuickExit();
+  }
+}
+window.addEventListener('hashchange', handleHashStep);
+
 // --- BOOTSTRAP ---
 window.addEventListener('DOMContentLoaded', () => {
   initMap();
   checkDeferredMarks();
+  handleHashStep();
 });

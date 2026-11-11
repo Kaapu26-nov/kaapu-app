@@ -122,7 +122,32 @@ The reporting flow is designed for **speed under stress**:
 
 ---
 
-## 5. Troubleshooting & FAQ
+## 5. Working Demo Video & Automated Tour
+
+The project includes pre-rendered demo video files captured directly from the live localhost application:
+
+* **MP4 Video File:** [`kaapu_working_demo.mp4`](file:///Users/ramaswamy.s/Downloads/New%20project/kaapu_working_demo.mp4) (Plays in QuickTime Player, VLC, Safari, or Chrome).
+* **Animated GIF:** [`kaapu_working_demo.gif`](file:///Users/ramaswamy.s/Downloads/New%20project/kaapu_working_demo.gif) (Instant preview file).
+
+### What the Video Shows:
+1. **OpenStreetMap Home:** Clean street view with corroborated red incident markers (Levels 1 to 5).
+2. **Pin Inspection:** Tapping a pin to open the street details drawer.
+3. **2-Tap Reporting (Tap 1):** Clicking the `+ Report` button to open the 12-offence picker sheet.
+4. **Copper Halo Animation (Tap 2):** Tapping an offence icon, showing the glowing protective copper wristband ring.
+5. **Immediate Dismissal:** The picker closes in under 0.5s with zero trace left on the device.
+6. **Region Toggle:** Switching between India (112) and UK (999).
+7. **Learn Section:** Reviewing the 4 core community guidelines.
+8. **Discreet Exit:** Tapping Exit to instantly mask the app as a harmless weather widget.
+
+### How to Re-generate the Video Anytime:
+Run the recording script in your terminal:
+```bash
+python3 record_video.py
+```
+
+---
+
+## 6. Troubleshooting & FAQ
 
 * **Why is there no login or signup?**  
   Kaapu collect zero personal data by design. There are no user accounts, passwords, or phone number databases.
