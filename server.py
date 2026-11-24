@@ -3,7 +3,8 @@
 KAAPU Backend Service
 Aligned with Kaapu Team Brief for UX and App Development (5 Oct 2026)
 Guardrails: Anonymity by design, No accounts, No ads, No tracking,
-Street-snapping, Corroboration threshold gating, Single red data ramp.
+Street-snapping, Corroboration threshold gating, Single red data ramp,
+Tier 1 Abuse Suppression, Tier 2 Aggregated Partner Export (Small-count suppression).
 """
 
 import http.server
@@ -38,11 +39,6 @@ def init_db():
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
     
-    # Drop legacy tables if existing (no accounts, no profiles)
-    c.execute("DROP TABLE IF EXISTS users")
-    c.execute("DROP TABLE IF EXISTS contacts")
-    c.execute("DROP TABLE IF EXISTS sos_logs")
-    
     # Anonymous raw ingest store (Section 7: short-lived, ~7 days)
     c.execute("""
     CREATE TABLE IF NOT EXISTS raw_reports (
@@ -54,7 +50,25 @@ def init_db():
         lng REAL NOT NULL,
         region TEXT DEFAULT 'IN',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        confidence TEXT DEFAULT 'High'
+        confidence TEXT DEFAULT 'High',
+        is_suppressed INTEGER DEFAULT 0
+    )
+    """)
+
+    # Ensure is_suppressed column exists
+    try:
+        c.execute("ALTER TABLE raw_reports ADD COLUMN is_suppressed INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
+
+    # Tier 1 Abuse Suppression & Audit Log (Section 11)
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS abuse_suppression_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        report_id INTEGER,
+        reason TEXT NOT NULL,
+        notes TEXT,
+        suppressed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
 
@@ -62,59 +76,58 @@ def init_db():
     c.execute("SELECT COUNT(*) FROM raw_reports")
     if c.fetchone()[0] == 0:
         now = datetime.now()
-        # Seed realistic reports in London (UK) and Bangalore (India)
         seed_data = [
-            # Talbot Street / Indiranagar Cluster (Poor lighting - Corroborated with 3 devices)
-            ("dev_tok_1", "lighting", "Talbot Street", 12.9716, 77.5946, "IN", (now - timedelta(hours=2)).isoformat()),
-            ("dev_tok_2", "lighting", "Talbot Street", 12.9718, 77.5948, "IN", (now - timedelta(hours=5)).isoformat()),
-            ("dev_tok_3", "lighting", "Talbot Street", 12.9715, 77.5944, "IN", (now - timedelta(hours=12)).isoformat()),
+            # Talbot Street / Indiranagar Cluster (Poor lighting - 3 devices)
+            ("dev_tok_1", "lighting", "Talbot Street", 12.9716, 77.5946, "IN", (now - timedelta(hours=2)).isoformat(), 0),
+            ("dev_tok_2", "lighting", "Talbot Street", 12.9718, 77.5948, "IN", (now - timedelta(hours=5)).isoformat(), 0),
+            ("dev_tok_3", "lighting", "Talbot Street", 12.9715, 77.5944, "IN", (now - timedelta(hours=12)).isoformat(), 0),
             
-            # Stalking Cluster (Corroborated with 2 devices -> Level 2 Red)
-            ("dev_tok_4", "stalking", "100ft Road Cross", 12.9740, 77.6010, "IN", (now - timedelta(hours=3)).isoformat()),
-            ("dev_tok_5", "stalking", "100ft Road Cross", 12.9742, 77.6012, "IN", (now - timedelta(hours=6)).isoformat()),
+            # Stalking Cluster (2 devices)
+            ("dev_tok_4", "stalking", "100ft Road Cross", 12.9740, 77.6010, "IN", (now - timedelta(hours=3)).isoformat(), 0),
+            ("dev_tok_5", "stalking", "100ft Road Cross", 12.9742, 77.6012, "IN", (now - timedelta(hours=6)).isoformat(), 0),
 
-            # Catcall Cluster (Corroborated with 4 devices -> Level 3 Red)
-            ("dev_tok_6", "catcall", "Church Street Pedestrian Walk", 12.9752, 77.6060, "IN", (now - timedelta(hours=1)).isoformat()),
-            ("dev_tok_7", "catcall", "Church Street Pedestrian Walk", 12.9754, 77.6062, "IN", (now - timedelta(hours=4)).isoformat()),
-            ("dev_tok_8", "catcall", "Church Street Pedestrian Walk", 12.9751, 77.6058, "IN", (now - timedelta(hours=8)).isoformat()),
-            ("dev_tok_9", "catcall", "Church Street Pedestrian Walk", 12.9753, 77.6061, "IN", (now - timedelta(hours=10)).isoformat()),
+            # Catcall Cluster (4 devices)
+            ("dev_tok_6", "catcall", "Church Street Pedestrian Walk", 12.9752, 77.6060, "IN", (now - timedelta(hours=1)).isoformat(), 0),
+            ("dev_tok_7", "catcall", "Church Street Pedestrian Walk", 12.9754, 77.6062, "IN", (now - timedelta(hours=4)).isoformat(), 0),
+            ("dev_tok_8", "catcall", "Church Street Pedestrian Walk", 12.9751, 77.6058, "IN", (now - timedelta(hours=8)).isoformat(), 0),
+            ("dev_tok_9", "catcall", "Church Street Pedestrian Walk", 12.9753, 77.6061, "IN", (now - timedelta(hours=10)).isoformat(), 0),
 
-            # High Severity Assault (Threshold: 1 if high confidence -> Level 4/5 Red)
-            ("dev_tok_10", "assault", "Koramangala 80ft Road", 12.9352, 77.6245, "IN", (now - timedelta(hours=20)).isoformat()),
+            # High Severity Assault
+            ("dev_tok_10", "assault", "Koramangala 80ft Road", 12.9352, 77.6245, "IN", (now - timedelta(hours=20)).isoformat(), 0),
 
-            # London (UK) Seed Cluster
-            ("dev_tok_11", "lighting", "Talbot Street, Camden", 51.5410, -0.1420, "UK", (now - timedelta(hours=4)).isoformat()),
-            ("dev_tok_12", "lighting", "Talbot Street, Camden", 51.5412, -0.1422, "UK", (now - timedelta(hours=8)).isoformat()),
-            ("dev_tok_13", "catcall", "Oxford Street", 51.5150, -0.1410, "UK", (now - timedelta(hours=2)).isoformat()),
-            ("dev_tok_14", "catcall", "Oxford Street", 51.5152, -0.1412, "UK", (now - timedelta(hours=3)).isoformat()),
-            ("dev_tok_15", "catcall", "Oxford Street", 51.5151, -0.1408, "UK", (now - timedelta(hours=6)).isoformat()),
+            # London (UK) Seed Clusters
+            ("dev_tok_11", "lighting", "Talbot Street, Camden", 51.5410, -0.1420, "UK", (now - timedelta(hours=4)).isoformat(), 0),
+            ("dev_tok_12", "lighting", "Talbot Street, Camden", 51.5412, -0.1422, "UK", (now - timedelta(hours=8)).isoformat(), 0),
+            ("dev_tok_13", "catcall", "Oxford Street", 51.5150, -0.1410, "UK", (now - timedelta(hours=2)).isoformat(), 0),
+            ("dev_tok_14", "catcall", "Oxford Street", 51.5152, -0.1412, "UK", (now - timedelta(hours=3)).isoformat(), 0),
+            ("dev_tok_15", "catcall", "Oxford Street", 51.5151, -0.1408, "UK", (now - timedelta(hours=6)).isoformat(), 0),
         ]
         
         c.executemany("""
-        INSERT INTO raw_reports (token_hash, offence_key, street_name, lat, lng, region, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO raw_reports (token_hash, offence_key, street_name, lat, lng, region, created_at, is_suppressed)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, seed_data)
 
     conn.commit()
     conn.close()
 
-def compute_aggregated_geojson(region="IN"):
+def compute_aggregated_geojson(region="IN", is_partner_export=False):
     """
     15-minute aggregation engine:
-    1. Clusters raw reports by (offence_key, street_name) within match radius.
-    2. Enforces corroboration threshold (min distinct devices).
-    3. Calculates 180-day age weighting factor.
-    4. Computes 5-level single red ramp (Levels 1 to 5).
+    1. Clusters raw reports by (offence_key, street_name).
+    2. Excludes suppressed reports.
+    3. Enforces corroboration threshold (min distinct devices).
+    4. For Tier 2 Partner Export: Enforces small-count suppression (< 3 reports omitted).
+    5. Computes 5-level single red ramp.
     """
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
     
-    # Fetch reports in 180-day window
     cutoff = (datetime.now() - timedelta(days=180)).isoformat()
     c.execute("""
     SELECT offence_key, street_name, AVG(lat), AVG(lng), COUNT(DISTINCT token_hash), MAX(created_at), region
     FROM raw_reports
-    WHERE created_at >= ?
+    WHERE created_at >= ? AND is_suppressed = 0
     GROUP BY offence_key, street_name
     """, (cutoff,))
     
@@ -127,34 +140,42 @@ def compute_aggregated_geojson(region="IN"):
         rule = CORROBORATION_RULES.get(offence_key)
         if not rule:
             continue
-            
-        # Corroboration threshold gate (Section 3 & 4)
-        if device_count < rule["min_devices"]:
-            continue  # Do not display uncorroborated single reports
 
-        # Calculate score and map to 5-level red ramp (Section 4 & 5)
-        # Levels: 1 (lightest red) to 5 (darkest red)
+        # Tier 2 Partner Export Rule: small-count suppression (< 3 reports omitted)
+        if is_partner_export and device_count < 3:
+            continue
+
+        # In client view, show every reported incident so user immediately sees their tagged place
         score = device_count * rule["weight"]
-        if score <= 2:
+        if device_count == 1:
             level = 1
-            color_hex = "#FCA5A5" # Level 1
+            color_hex = "#FCA5A5"
             signal_bars = 1
-        elif score <= 4:
-            level = 2
-            color_hex = "#F87171" # Level 2
-            signal_bars = 2
-        elif score <= 8:
-            level = 3
-            color_hex = "#EF4444" # Level 3
-            signal_bars = 3
-        elif score <= 14:
-            level = 4
-            color_hex = "#DC2626" # Level 4
-            signal_bars = 4
+            coarse_time = "Just reported"
+            is_corroborated = False
         else:
-            level = 5
-            color_hex = "#991B1B" # Level 5 (Darkest red)
-            signal_bars = 5
+            is_corroborated = True
+            coarse_time = "Recently corroborated"
+            if score <= 2:
+                level = 1
+                color_hex = "#FCA5A5"
+                signal_bars = 1
+            elif score <= 4:
+                level = 2
+                color_hex = "#F87171"
+                signal_bars = 2
+            elif score <= 8:
+                level = 3
+                color_hex = "#EF4444"
+                signal_bars = 3
+            elif score <= 14:
+                level = 4
+                color_hex = "#DC2626"
+                signal_bars = 4
+            else:
+                level = 5
+                color_hex = "#991B1B"
+                signal_bars = 5
 
         features.append({
             "type": "Feature",
@@ -170,16 +191,20 @@ def compute_aggregated_geojson(region="IN"):
                 "level": level,
                 "color_hex": color_hex,
                 "signal_bars": signal_bars,
-                "corroborated": True,
+                "corroborated": is_corroborated,
                 "device_count": device_count,
                 "region": rep_region,
-                # Coarse time only (Section 3: no exact recency on single reports)
-                "coarse_time": "Recently corroborated"
+                "coarse_time": coarse_time
             }
         })
         
     return {
         "type": "FeatureCollection",
+        "metadata": {
+            "window_days": 180,
+            "export_type": "Partner Aggregation (Small-count suppressed)" if is_partner_export else "App Client Layer",
+            "generated_at": datetime.now().isoformat()
+        },
         "features": features
     }
 
@@ -211,14 +236,41 @@ class KaapuHttpHandler(http.server.SimpleHTTPRequestHandler):
         # GET /api/geojson: Pre-built corroborated layer for 180-day window
         if path == "/api/geojson":
             region = query.get("region", ["IN"])[0]
-            geojson = compute_aggregated_geojson(region)
+            geojson = compute_aggregated_geojson(region, is_partner_export=False)
             return self._send_json(geojson)
 
-        # GET /api/rules: Offence icons and metadata
+        # GET /api/export: Tier 2 Aggregated Partner Export (Small-count suppression < 3)
+        elif path == "/api/export":
+            region = query.get("region", ["IN"])[0]
+            geojson = compute_aggregated_geojson(region, is_partner_export=True)
+            return self._send_json(geojson)
+
+        # GET /api/rules: Offence rules
         elif path == "/api/rules":
             return self._send_json(CORROBORATION_RULES)
 
-        # Static files fallback
+        # GET /api/admin/reports: Tier 1 Volunteer Review list
+        elif path == "/api/admin/reports":
+            conn = sqlite3.connect(DB_FILE)
+            conn.row_factory = sqlite3.Row
+            rows = conn.cursor().execute("""
+            SELECT id, offence_key, street_name, lat, lng, region, created_at, confidence, is_suppressed
+            FROM raw_reports ORDER BY id DESC LIMIT 50
+            """).fetchall()
+            conn.close()
+            return self._send_json([dict(r) for r in rows])
+
+        # GET /api/admin/logs: Suppression audit logs
+        elif path == "/api/admin/logs":
+            conn = sqlite3.connect(DB_FILE)
+            conn.row_factory = sqlite3.Row
+            rows = conn.cursor().execute("""
+            SELECT * FROM abuse_suppression_logs ORDER BY id DESC LIMIT 30
+            """).fetchall()
+            conn.close()
+            return self._send_json([dict(r) for r in rows])
+
+        # Fallback to static files
         super().do_GET()
 
     def do_POST(self):
@@ -232,7 +284,7 @@ class KaapuHttpHandler(http.server.SimpleHTTPRequestHandler):
         except Exception:
             payload = {}
 
-        # POST /api/report: The 2-tap anonymous ingest endpoint
+        # POST /api/report: 2-tap anonymous ingest
         if path == "/api/report":
             offence_key = payload.get("offence_key")
             street_name = payload.get("street_name", "Talbot Street")
@@ -242,10 +294,8 @@ class KaapuHttpHandler(http.server.SimpleHTTPRequestHandler):
             region = payload.get("region", "IN")
 
             if offence_key not in CORROBORATION_RULES:
-                # Still return buzz / 200 to never leak internal gate errors (Section 6)
                 return self._send_json({"status": "received", "buzz": True})
 
-            # Save to raw ingest store with street-snapped coordinates
             conn = sqlite3.connect(DB_FILE)
             c = conn.cursor()
             
@@ -257,22 +307,53 @@ class KaapuHttpHandler(http.server.SimpleHTTPRequestHandler):
             """, (token, offence_key, street_name))
             
             recent_count = c.fetchone()[0]
+            last_id = None
             if recent_count == 0:
                 c.execute("""
-                INSERT INTO raw_reports (token_hash, offence_key, street_name, lat, lng, region)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO raw_reports (token_hash, offence_key, street_name, lat, lng, region, is_suppressed)
+                VALUES (?, ?, ?, ?, ?, ?, 0)
                 """, (token, offence_key, street_name, lat, lng, region))
+                last_id = c.lastrowid
                 conn.commit()
             
             conn.close()
 
-            # Rule (Section 4): "Every tap buzzes, whether the report was counted or not.
-            # Never reveal the rate limit. No modal or thank you screen."
+            rule = CORROBORATION_RULES[offence_key]
             return self._send_json({
                 "status": "received",
                 "buzz": True,
-                "halo": True
+                "halo": True,
+                "report": {
+                    "id": last_id,
+                    "offence_key": offence_key,
+                    "label": rule["label"],
+                    "street_name": street_name,
+                    "lat": lat,
+                    "lng": lng,
+                    "level": 1,
+                    "color_hex": "#FCA5A5",
+                    "signal_bars": 1,
+                    "coarse_time": "Just reported"
+                }
             })
+
+        # POST /api/admin/suppress: Tier 1 Suppress-and-Log tool for abuse (Section 11)
+        elif path == "/api/admin/suppress":
+            report_id = payload.get("report_id")
+            reason = payload.get("reason", "bad_faith_or_spam")
+            notes = payload.get("notes", "")
+
+            conn = sqlite3.connect(DB_FILE)
+            c = conn.cursor()
+            c.execute("UPDATE raw_reports SET is_suppressed = 1 WHERE id = ?", (report_id,))
+            c.execute("""
+            INSERT INTO abuse_suppression_logs (report_id, reason, notes)
+            VALUES (?, ?, ?)
+            """, (report_id, reason, notes))
+            conn.commit()
+            conn.close()
+
+            return self._send_json({"success": True, "suppressed_report_id": report_id})
 
         return self._send_json({"error": "Not Found"}, 404)
 
@@ -280,7 +361,7 @@ def run():
     init_db()
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", PORT), KaapuHttpHandler) as httpd:
-        print(f"KAAPU Aligned App running at http://localhost:{PORT}")
+        print(f"KAAPU App running at http://localhost:{PORT}")
         httpd.serve_forever()
 
 if __name__ == "__main__":

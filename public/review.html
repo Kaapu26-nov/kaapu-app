@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kaapu — Volunteer Review & Abuse Suppression Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            kaapu: {
+              purple: '#7C3AED',
+              red5: '#991B1B'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased p-4 sm:p-8">
+
+  <div class="max-w-5xl mx-auto space-y-6">
+    
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <div class="flex items-center space-x-2">
+          <span class="w-3 h-3 rounded-full bg-red-500"></span>
+          <h1 class="text-xl font-extrabold tracking-wider text-purple-400">KAAPU</h1>
+          <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            Volunteer Review Tool (Tier 1 & 2)
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">
+          Strictly necessary review dashboard • Suppress-and-log abuse • Export partner GeoJSON layers
+        </p>
+      </div>
+
+      <div class="flex items-center space-x-3 text-xs">
+        <a href="/" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold transition">
+          ← Back to Map App
+        </a>
+        <button onclick="downloadPartnerExport()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold shadow-lg shadow-purple-900/30 transition">
+          📥 Download Partner GeoJSON
+        </button>
+      </div>
+    </header>
+
+    <!-- Guardrail Notice Banner (Section 11) -->
+    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs text-gray-300 flex items-start space-x-3">
+      <span class="text-xl">🛡️</span>
+      <div class="space-y-1">
+        <strong class="text-white block font-semibold">Tier 1 & 2 Guardrails in Effect:</strong>
+        <p class="text-gray-400 text-[11px] leading-relaxed">
+          Reports are anonymized at ingest (no names, emails, IPs, or device IDs). 
+          <strong>Suppress-and-Log</strong> removes malicious reports from the 15-minute aggregation job while logging an immutable audit reason.
+          <strong>Partner Export</strong> enforces <strong>small-count suppression</strong> (clusters with &lt; 3 reports are omitted to prevent re-identification).
+        </p>
+      </div>
+    </div>
+
+    <!-- Active Review Tables -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Ingest Stream Table (2 Cols) -->
+      <div class="lg:col-span-2 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Recent Ingest Stream (Last 50 Reports)</h2>
+          <button onclick="loadAdminReports()" class="text-xs text-purple-400 hover:underline">Refresh</button>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 shadow">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950 text-gray-400 border-b border-slate-800 text-[11px] uppercase">
+              <tr>
+                <th class="p-3">ID</th>
+                <th class="p-3">Offence</th>
+                <th class="p-3">Street Location</th>
+                <th class="p-3">Region</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="reports-table-body" class="divide-y divide-slate-800/60 text-gray-300">
+              <tr>
+                <td colspan="6" class="p-4 text-center text-gray-500">Loading reports...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Abuse Suppression Audit Log (1 Col) -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">Audit Log: Suppressed Reports</h2>
+          <span class="text-[10px] text-gray-400">Tier 1 Audit Trail</span>
+        </div>
+
+        <div id="audit-log-container" class="space-y-2 max-h-[500px] overflow-y-auto">
+          <!-- Rendered via JS -->
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Suppression Modal -->
+  <div id="suppress-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-white text-sm">Suppress Report from Map</h3>
+        <button onclick="closeSuppressModal()" class="text-xs text-gray-400">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <input type="hidden" id="suppress-report-id">
+        <div>
+          <label class="block text-gray-300 font-semibold mb-1">Suppression Reason</label>
+          <select id="suppress-reason" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+            <option value="spam_or_test">Spam / Test Submissions</option>
+            <option value="bad_faith">Bad Faith / Retaliatory Report</option>
+            <option value="commercial_premise">Points to Commercial Premise</option>
+            <option value="coordinate_spoofing">Implausible / Mock GPS</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-gray-300 font-semibold mb-1">Volunteer Audit Notes</label>
+          <textarea id="suppress-notes" rows="2" placeholder="Brief reason for audit log..." class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex space-x-2 pt-2">
+        <button onclick="confirmSuppression()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow transition">
+          Confirm Suppression
+        </button>
+        <button onclick="closeSuppressModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-gray-300 text-xs">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadAdminReports() {
+      const res = await fetch('/api/admin/reports');
+      const reports = await res.json();
+      
+      const tbody = document.getElementById('reports-table-body');
+      if (!reports || reports.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-gray-500">No reports found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = reports.map(r => `
+        <tr class="hover:bg-slate-800/40 transition ${r.is_suppressed ? 'opacity-40 line-through' : ''}">
+          <td class="p-3 font-mono text-gray-400">#${r.id}</td>
+          <td class="p-3 font-semibold text-white capitalize">${r.offence_key}</td>
+          <td class="p-3 text-gray-300">${r.street_name}</td>
+          <td class="p-3"><span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[10px]">${r.region}</span></td>
+          <td class="p-3">
+            ${r.is_suppressed 
+              ? '<span class="text-red-400 font-bold text-[10px]">Suppressed</span>' 
+              : '<span class="text-emerald-400 font-bold text-[10px]">Active</span>'}
+          </td>
+          <td class="p-3 text-right">
+            ${!r.is_suppressed ? `
+              <button onclick="openSuppressModal(${r.id})" class="px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white transition text-[11px] font-semibold">
+                Suppress
+              </button>
+            ` : '<span class="text-gray-500 text-[10px]">Removed</span>'}
+          </td>
+        </tr>
+      `).join('');
+
+      loadAuditLogs();
+    }
+
+    async function loadAuditLogs() {
+      const res = await fetch('/api/admin/logs');
+      const logs = await res.json();
+      const container = document.getElementById('audit-log-container');
+
+      if (!logs || logs.length === 0) {
+        container.innerHTML = `<div class="p-4 rounded-xl border border-slate-800 bg-slate-900 text-center text-gray-500 text-xs">No suppressions logged yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = logs.map(l => `
+        <div class="p-3 rounded-xl border border-slate-800 bg-slate-900 text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-red-400">Report #${l.report_id} Suppressed</span>
+            <span class="text-[10px] text-gray-500">${l.suppressed_at}</span>
+          </div>
+          <div class="text-gray-300 font-medium text-[11px]">${l.reason}</div>
+          ${l.notes ? `<p class="text-gray-500 text-[10px] italic">"${l.notes}"</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function openSuppressModal(id) {
+      document.getElementById('suppress-report-id').value = id;
+      document.getElementById('suppress-modal').classList.remove('hidden');
+    }
+
+    function closeSuppressModal() {
+      document.getElementById('suppress-modal').classList.add('hidden');
+    }
+
+    async function confirmSuppression() {
+      const id = parseInt(document.getElementById('suppress-report-id').value);
+      const reason = document.getElementById('suppress-reason').value;
+      const notes = document.getElementById('suppress-notes').value.trim();
+
+      await fetch('/api/admin/suppress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ report_id: id, reason, notes })
+      });
+
+      closeSuppressModal();
+      loadAdminReports();
+    }
+
+    async function downloadPartnerExport() {
+      const res = await fetch('/api/export?region=IN');
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kaapu_partner_export_sanitized_${Date.now()}.geojson`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.addEventListener('DOMContentLoaded', loadAdminReports);
+  </script>
+</body>
+</html>
+

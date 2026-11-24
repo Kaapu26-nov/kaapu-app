@@ -33,21 +33,26 @@ At the very top of the window, you have a prototype toolbar for fast testing:
 
 ## 3. Step-by-Step Feature Walkthroughs
 
-### 🟢 Flow 1: The 2-Tap Reporting Flow (Core Feature)
-The reporting flow is designed for **speed under stress**:
+### 🟢 Flow 1: Picking a Place & Tagging an Incident (Core Feature)
+Reporting an issue and immediately tagging a location:
 
-1. **Tap 1 (Open Picker):**
+1. **Step 1 (Select a Place on the Map):**
+   * **Click or tap anywhere on the map** to choose the location of the incident.
+   * A pulsing target indicator (`🎯`) appears on that spot, and the street header updates with the selected coordinates.
+   * *(Note: If you don't click the map, it automatically tags your current street location).*
+
+2. **Step 2 (Open Picker & Choose Issue):**
    * Tap the floating purple **`+ Report`** button at the bottom-right corner of the map.
-   * A flat bottom sheet slides up showing:
-     * Street name: `Talbot Street — street level, never your exact spot`.
-     * Flat grid of **12 offence buttons** (no scrolling, no category headers).
-2. **Tap 2 (Send Report):**
+   * The flat bottom sheet slides up displaying the **12 offence categories**.
+
+3. **Step 3 (Tap Offence Icon to Tag Place):**
    * Tap any offence icon (e.g. **Catcall**, **Followed**, **No lights**, or **Groping**).
-3. **What Happens Instantly:**
-   * **Haptic Buzz:** The phone vibrates immediately within 1 second.
-   * **Copper Halo:** A soft, glowing copper ring closes around the tapped icon (the protective wristband / *kaappu* effect).
-   * **Immediate Closure:** The picker dismisses in under 0.5s.
-   * **Complete Discretion:** **NO confirmation dialog**, **NO "thank you" modal to dismiss**, and **NOTHING** remains on screen or in local storage. Even if someone takes the phone, there is zero history of what was reported.
+
+4. **What Happens Immediately:**
+   * **Instant Map Tagging:** The exact place you selected is **immediately tagged on the map** with a red marker and the chosen incident's icon!
+   * **Copper Halo & Haptic:** The glowing copper wristband ring animates on the icon, and a haptic buzz vibrates.
+   * **Visual Confirmation:** A notification banner confirms `✅ Tagged "[Incident]" at this place!`, and the map pans directly to your new pin.
+   * **Inspect Your Report:** Click your newly created pin anytime to open the details drawer (`Level 1/5 • Just reported`). Multiple reports on the same street cluster into higher corroborated levels (Levels 2 to 5).
 
 ---
 

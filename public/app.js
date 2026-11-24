@@ -2,13 +2,14 @@
 // Strictly aligned with Kaapu Team Brief for UX and App Development (Oct 2026)
 
 const state = {
-  theme: 'dark', // 'dark' or 'light'
+  theme: 'light', // Defaults to clean Light Theme
   region: 'IN', // 'IN' (India: 112) or 'UK' (United Kingdom: 999)
   currentStreet: 'Talbot Street',
   currentCoords: [12.9716, 77.5946],
   map: null,
   tileLayer: null,
   geoJsonLayer: null,
+  targetMarker: null,
   pendingDeferredMark: null,
   deviceToken: getOrCreateDeviceToken()
 };
@@ -111,6 +112,11 @@ function initMap() {
 
   loadCorroboratedLayer();
 
+  // Listen for user tap/click on map to choose a specific reporting location
+  state.map.on('click', (e) => {
+    selectMapLocation(e.latlng.lat, e.latlng.lng);
+  });
+
   // Force Leaflet recalculation to prevent gray / blank map bug
   setTimeout(() => {
     if (state.map) state.map.invalidateSize();
@@ -118,6 +124,101 @@ function initMap() {
   setTimeout(() => {
     if (state.map) state.map.invalidateSize();
   }, 350);
+}
+
+// Select a specific place on the map to tag an incident
+function selectMapLocation(lat, lng) {
+  state.currentCoords = [lat, lng];
+  state.currentStreet = `Selected Spot (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+  const streetHeader = document.getElementById('current-street-label');
+  if (streetHeader) streetHeader.textContent = state.currentStreet;
+
+  const pickerHeader = document.getElementById('picker-street-label');
+  if (pickerHeader) pickerHeader.textContent = state.currentStreet;
+
+  if (state.targetMarker) {
+    state.map.removeLayer(state.targetMarker);
+  }
+
+  const targetIcon = L.divIcon({
+    className: 'target-select-pin',
+    html: `
+      <div class="relative flex items-center justify-center">
+        <span class="absolute w-8 h-8 rounded-full bg-purple-500/30 animate-ping"></span>
+        <span class="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center text-xs shadow-lg border-2 border-white font-bold">🎯</span>
+      </div>
+    `,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16]
+  });
+
+  state.targetMarker = L.marker([lat, lng], { icon: targetIcon }).addTo(state.map);
+  showToast(`🎯 Location selected! Tap "+ Report" to tag this spot.`);
+}
+
+// Immediately tag an incident on the map and display live marker
+function tagIncidentOnMap(offenceKey, coords, streetName) {
+  const iconSvg = getOffenceSvg(offenceKey);
+  const rule = (typeof CORROBORATION_RULES !== 'undefined' && CORROBORATION_RULES[offenceKey]) 
+    ? CORROBORATION_RULES[offenceKey] 
+    : { label: offenceKey.toUpperCase() };
+
+  // Remove the temporary crosshair target marker
+  if (state.targetMarker) {
+    state.map.removeLayer(state.targetMarker);
+    state.targetMarker = null;
+  }
+
+  // Create immediate live marker on the map at the exact reported spot
+  const newPinIcon = L.divIcon({
+    className: 'new-tag-anim',
+    html: `
+      <div class="relative flex items-center justify-center p-2 rounded-2xl shadow-xl border-2 border-white cursor-pointer transition-transform hover:scale-110 active:scale-95" style="background-color: #EF4444; color: white;">
+        <span class="w-4 h-4 flex items-center justify-center">${iconSvg}</span>
+        <span class="absolute -top-1.5 -right-1.5 flex items-center px-1 py-0.5 rounded-full bg-red-800 text-[8px] font-bold border border-white text-white">
+          NEW
+        </span>
+      </div>
+    `,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19]
+  });
+
+  const liveMarker = L.marker(coords, { icon: newPinIcon }).addTo(state.map);
+  liveMarker.on('click', () => {
+    showMarkerDetails({
+      label: rule.label,
+      street_name: streetName,
+      level: 1,
+      color_hex: "#EF4444",
+      coarse_time: "Just reported by you",
+      is_corroborated: false
+    });
+  });
+
+  // Pan to the newly tagged place
+  state.map.panTo(coords);
+  showToast(`✅ Tagged "${rule.label}" at this place!`);
+}
+
+// Lightweight floating toast notification
+function showToast(message) {
+  let toast = document.getElementById('app-live-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-live-toast';
+    toast.className = 'fixed top-12 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-slate-900/90 text-white text-xs font-semibold shadow-2xl border border-purple-500/40 backdrop-blur-md transition-all duration-300 pointer-events-none opacity-0';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.style.opacity = '1';
+  toast.style.transform = 'translate(-50%, 0)';
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translate(-50%, -10px)';
+  }, 3200);
 }
 
 function updateMapStyle() {
@@ -300,21 +401,26 @@ function closePicker() {
 
 // Tap 2: Tap an offence icon to send the report instantly
 async function handleOffenceTap(offenceKey, btnElement) {
-  // 1. Immediate Haptic Buzz (Section 4)
+  // 1. Immediate Haptic Buzz
   triggerHaptic(50);
 
-  // 2. Copper Halo Animation (Section 10)
+  // 2. Copper Halo Animation
   if (btnElement) {
     btnElement.classList.add('copper-halo-active');
   }
 
-  // 3. Send anonymous payload to backend
-  // GPS and time are captured automatically at that tap (Section 3)
+  const reportCoords = [state.currentCoords[0], state.currentCoords[1]];
+  const reportStreet = state.currentStreet;
+
+  // 3. Immediately tag the place on the map so the user sees their report visually!
+  tagIncidentOnMap(offenceKey, reportCoords, reportStreet);
+
+  // 4. Send anonymous payload to backend
   const payload = {
     offence_key: offenceKey,
-    street_name: state.currentStreet,
-    lat: state.currentCoords[0] + (Math.random() - 0.5) * 0.0006,
-    lng: state.currentCoords[1] + (Math.random() - 0.5) * 0.0006,
+    street_name: reportStreet,
+    lat: reportCoords[0],
+    lng: reportCoords[1],
     token: state.deviceToken,
     region: state.region
   };
@@ -327,13 +433,12 @@ async function handleOffenceTap(offenceKey, btnElement) {
     });
   } catch (e) {}
 
-  // 4. Section 3: "A haptic buzz within 1 s and the picker closes.
-  // No panel to dismiss, and nothing on screen or on the phone afterwards."
+  // 5. Dismiss picker
   setTimeout(() => {
     if (btnElement) btnElement.classList.remove('copper-halo-active');
     closePicker();
-    // Refresh pre-built layer
-    loadCorroboratedLayer();
+    // Refresh pre-built layer in background
+    setTimeout(loadCorroboratedLayer, 800);
   }, 450);
 }
 
