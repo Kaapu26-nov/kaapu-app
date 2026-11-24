@@ -186,7 +186,7 @@ Pushing this repository to GitHub will trigger `.github/workflows/build-apk.yml`
   Kaapu collect zero personal data by design. There are no user accounts, passwords, or phone number databases.
 * **Why did the picker close immediately after I tapped an icon?**  
   This is the intended 2-tap flow. The report is submitted with one tap, confirmed with a haptic buzz and copper halo, and dismissed to prevent lingering under stress.
-* **Why doesn't my newly submitted report show up on the map immediately?**  
-  Kaapu only displays corroborated reports (requiring reports from 2 or 3 distinct devices) to prevent false alarms and unverified panic.
+* **How does incident reporting work in prototype testing?**  
+  Click or tap anywhere on the OpenStreetMap to set your target incident spot (marked with a 🎯 target pin). Tap the `+ Report` button and tap any of the 12 offence categories. It immediately submits and places an active soft-red badge right on the map!
 * **How do I reset test data?**  
   Delete `kaapu.db` in your project folder and run `python3 server.py`. Clean default seed clusters will automatically regenerate.
