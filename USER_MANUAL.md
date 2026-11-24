@@ -156,11 +156,11 @@ python3 record_video.py
 
 You can test Kaapu directly on your mobile device in two ways:
 
-### Method 1: Instant Mobile PWA Testing (Zero Setup, 5 Seconds)
-1. Ensure your mobile phone and this Mac are connected to the same Wi-Fi network.
-2. Open Google Chrome on your Android phone and navigate to:  
-   `http://192.168.1.2:8000`
-3. Tap the Chrome menu (`⋮`) and select **"Install app"** (or **"Add to Home Screen"**).
+### Method 1: Instant Mobile PWA Testing (Android & iOS)
+1. **Local Wi-Fi:** Open Google Chrome (Android) or Safari (iOS) and navigate to `http://192.168.1.2:8000` (when on the same Wi-Fi).
+2. **Worldwide Public Link:** Expose port 8000 using Cloudflare tunnel (`./bin/cloudflared tunnel --url http://127.0.0.1:8000`) for a live `https://<subdomain>.trycloudflare.com` URL accessible anywhere.
+3. On Android: Tap Chrome menu (`⋮`) and select **"Install app"**.  
+   On iOS: Tap Safari Share button (`⎋`) and select **"Add to Home Screen"**.
 4. The app installs as a native, full-screen icon with complete vibration haptics and no browser address bar!
 
 ---
