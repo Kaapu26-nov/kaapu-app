@@ -147,7 +147,35 @@ python3 record_video.py
 
 ---
 
-## 6. Troubleshooting & FAQ
+## 6. Mobile Testing & Android APK Generation
+
+You can test Kaapu directly on your mobile device in two ways:
+
+### Method 1: Instant Mobile PWA Testing (Zero Setup, 5 Seconds)
+1. Ensure your mobile phone and this Mac are connected to the same Wi-Fi network.
+2. Open Google Chrome on your Android phone and navigate to:  
+   `http://192.168.1.2:8000`
+3. Tap the Chrome menu (`⋮`) and select **"Install app"** (or **"Add to Home Screen"**).
+4. The app installs as a native, full-screen icon with complete vibration haptics and no browser address bar!
+
+---
+
+### Method 2: Standalone Android APK Build
+A complete, standalone Android Studio project has been scaffolded in `android/`:
+* **Path:** `android/app/src/main/`
+* **Features:** Bundled offline web assets (`file:///android_asset/`), geolocation permissions, vibration support, and hardware-accelerated full-screen WebView.
+
+#### Option A: Build with Android Studio
+1. Open the [`android/`](file:///Users/ramaswamy.s/Downloads/New%20project/android/) folder in Android Studio.
+2. Select **Build** → **Build Bundle(s) / APK(s)** → **Build APK(s)**.
+3. Transfer the generated `.apk` to your phone and install!
+
+#### Option B: Automated Cloud Build via GitHub Actions
+Pushing this repository to GitHub will trigger `.github/workflows/build-apk.yml`, which automatically builds `app-debug.apk` and provides a 1-click download link under the Actions tab.
+
+---
+
+## 7. Troubleshooting & FAQ
 
 * **Why is there no login or signup?**  
   Kaapu collect zero personal data by design. There are no user accounts, passwords, or phone number databases.
