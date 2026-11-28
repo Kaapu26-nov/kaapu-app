@@ -190,3 +190,11 @@ Pushing this repository to GitHub will trigger `.github/workflows/build-apk.yml`
   Click or tap anywhere on the OpenStreetMap to set your target incident spot (marked with a 🎯 target pin). Tap the `+ Report` button and tap any of the 12 offence categories. It immediately submits and places an active soft-red badge right on the map!
 * **How do I reset test data?**  
   Delete `kaapu.db` in your project folder and run `python3 server.py`. Clean default seed clusters will automatically regenerate.
+
+### Method 3: 24/7 Cloud Deployment on Render.com
+For permanent 24/7 availability without keeping a laptop powered on:
+1. Push this repository to GitHub.
+2. Sign up at [render.com](https://render.com) using your GitHub account.
+3. Click **New +** -> **Web Service** and connect the repository.
+4. Set the Start Command to `python3 server.py`.
+5. Render assigns a free SSL HTTPS address (e.g. `https://kaapu.onrender.com`).
