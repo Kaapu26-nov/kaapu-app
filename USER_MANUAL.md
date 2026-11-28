@@ -193,8 +193,10 @@ Pushing this repository to GitHub will trigger `.github/workflows/build-apk.yml`
 
 ### Method 3: 24/7 Cloud Deployment on Render.com
 For permanent 24/7 availability without keeping a laptop powered on:
-1. Push this repository to GitHub.
-2. Sign up at [render.com](https://render.com) using your GitHub account.
-3. Click **New +** -> **Web Service** and connect the repository.
-4. Set the Start Command to `python3 server.py`.
-5. Render assigns a free SSL HTTPS address (e.g. `https://kaapu.onrender.com`).
+* **Live Production URL:** `https://kaapu-women-safety.onrender.com`
+* Anyone on iOS or Android can visit this URL to test and install the PWA immediately.
+* Deployment configuration:
+  - Runtime: Python 3
+  - Build Command: `pip install -r requirements.txt`
+  - Start Command: `python3 server.py`
+  - Environment port dynamic binding via `os.environ.get("PORT", 8000)`.
