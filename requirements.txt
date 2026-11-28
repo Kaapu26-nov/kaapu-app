@@ -1,0 +1,1 @@
+# Kaapu App is zero-dependency (uses standard library http.server, sqlite3, json, math)
