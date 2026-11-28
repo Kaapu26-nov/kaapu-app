@@ -15,7 +15,7 @@ import os
 import urllib.parse
 from datetime import datetime, timedelta
 
-PORT = 8000
+PORT = int(os.environ.get("PORT", 8000))
 DB_FILE = "kaapu.db"
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
 
